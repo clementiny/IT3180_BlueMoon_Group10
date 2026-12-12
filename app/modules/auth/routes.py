@@ -427,7 +427,7 @@ def change_password():
             user.set_password(new_pw, rounds=rounds)
             db.session.commit()
             flash("Đổi mật khẩu thành công.", "success")
-            return redirect(url_for("auth.profile"))
+            return redirect(url_for("auth.change_password"))
 
     return render_template(
         "auth/change_password.html",

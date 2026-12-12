@@ -15,17 +15,6 @@
 
 {% block content %}
 <div class="bm-account-shell">
-  <nav class="bm-account-nav mb-3" aria-label="Điều hướng tài khoản">
-    <a href="{{ url_for('auth.profile') }}" class="bm-account-nav-link is-active" aria-current="page">
-      <i class="bi bi-person-vcard" aria-hidden="true"></i>
-      <span>Thông tin hồ sơ</span>
-    </a>
-    <a href="{{ url_for('auth.change_password') }}" class="bm-account-nav-link">
-      <i class="bi bi-shield-lock" aria-hidden="true"></i>
-      <span>Đổi mật khẩu</span>
-    </a>
-  </nav>
-
   <div class="card bm-card">
     <div class="card-header bg-white border-bottom py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
       <div>
