@@ -96,7 +96,7 @@
         </button>
 
         <!-- Brand Emblem -->
-        <a href="{{ url_for('dashboard') }}" class="bm-brand-link">
+        <a href="{{ url_for('index') }}" class="bm-brand-link" title="Về trang chủ giới thiệu BlueMoon" aria-label="BlueMoon — Về trang chủ giới thiệu phần mềm">
           {{ render_brand_emblem(34) }}
           <div class="d-none d-sm-block">
             <div class="bm-brand-wordmark">BlueMoon</div>
@@ -302,18 +302,13 @@
         </nav>
       </div>
 
-      <!-- Right Controls: Command Palette, Landing Preview, Bell (Resident), Account -->
+      <!-- Right Controls: Command Palette, Bell (Resident), Account -->
       <div class="d-flex align-items-center gap-2">
         <button type="button" class="bm-header-btn d-none d-xl-inline-flex" id="bmCmdOpenBtn" aria-label="Mở tìm kiếm nhanh (Ctrl+K)">
           <i class="bi bi-search" aria-hidden="true"></i>
           <span>Tìm nhanh</span>
           <span class="bm-kbd">Ctrl K</span>
         </button>
-
-        <a href="{{ url_for('landing') }}" class="bm-header-btn d-none d-xl-inline-flex" title="Xem trang giới thiệu BlueMoon">
-          <i class="bi bi-globe2" aria-hidden="true"></i>
-          <span>Trang chủ</span>
-        </a>
 
         {% if current_user.role == ROLE_RESIDENT %}
         <a href="{{ url_for('payments.notifications') }}"
@@ -342,13 +337,13 @@
           </button>
           <ul class="dropdown-menu dropdown-menu-end shadow border mt-2" style="border-radius: 12px; min-width: 215px;">
             <li>
-              <a class="dropdown-item py-2" href="{{ url_for('auth.profile') }}">
-                <i class="bi bi-person me-2 text-muted" aria-hidden="true"></i>Thông tin cá nhân
+              <a class="dropdown-item py-2 {% if ep == 'auth.profile' %}active{% endif %}" href="{{ url_for('auth.profile') }}" data-cmd-item data-cmd-group="Tài khoản">
+                <i class="bi bi-person me-2 {% if ep != 'auth.profile' %}text-muted{% endif %}" aria-hidden="true"></i>Tài khoản cá nhân
               </a>
             </li>
             <li>
-              <a class="dropdown-item py-2" href="{{ url_for('auth.change_password') }}">
-                <i class="bi bi-key me-2 text-muted" aria-hidden="true"></i>Đổi mật khẩu
+              <a class="dropdown-item py-2 {% if ep == 'auth.change_password' %}active{% endif %}" href="{{ url_for('auth.change_password') }}" data-cmd-item data-cmd-group="Tài khoản">
+                <i class="bi bi-key me-2 {% if ep != 'auth.change_password' %}text-muted{% endif %}" aria-hidden="true"></i>Đổi mật khẩu
               </a>
             </li>
             <li>
@@ -380,13 +375,13 @@
   <!-- Mobile Offcanvas Drawer (< 992px) -->
   <div class="offcanvas offcanvas-start bm-mobile-offcanvas d-lg-none no-print" tabindex="-1" id="bmMobileNav" aria-label="Menu điều hướng di động">
     <div class="offcanvas-header border-bottom border-white border-opacity-10">
-      <div class="d-flex align-items-center gap-2">
+      <a href="{{ url_for('index') }}" class="bm-brand-link" title="Về trang chủ giới thiệu BlueMoon">
         {{ render_brand_emblem(32) }}
         <div>
-          <div class="fw-bold text-white lh-sm">BlueMoon</div>
+          <div class="bm-brand-wordmark text-white lh-sm">BlueMoon</div>
           <div class="bm-brand-sub">Quản lý Thu phí &amp; Cư dân</div>
         </div>
-      </div>
+      </a>
       <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Đóng menu"></button>
     </div>
     <div class="offcanvas-body p-2 px-3 d-flex flex-column gap-1">

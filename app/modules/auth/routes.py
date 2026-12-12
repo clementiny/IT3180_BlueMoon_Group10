@@ -386,10 +386,8 @@ def profile():
 
     return render_template(
         "auth/profile.html",
-        active_tab="profile",
         profile_errors=errors,
         profile_data=form_data,
-        password_errors={},
     )
 
 
@@ -432,13 +430,6 @@ def change_password():
             return redirect(url_for("auth.profile"))
 
     return render_template(
-        "auth/profile.html",
-        active_tab="password",
-        profile_errors={},
-        profile_data={
-            "full_name": user.full_name,
-            "phone": user.phone,
-            "email": user.email,
-        },
+        "auth/change_password.html",
         password_errors=errors,
     )

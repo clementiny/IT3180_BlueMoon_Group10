@@ -1306,6 +1306,104 @@ class BlueMoonGroup10IntegrationTest(unittest.TestCase):
         notif_html = self.client.get("/payments/notifications").get_data(as_text=True)
         self.assertIn("Thông báo nhắc nộp phí quá hạn kỳ 11/2026", notif_html)
 
+    def test_09_account_split_and_header_navigation(self):
+        """Kiểm thử tách trang Tài khoản cá nhân & Đổi mật khẩu và điều hướng Header mới."""
+        # 1. Chưa đăng nhập truy cập /auth/profile và /auth/change-password phải chuyển hướng đăng nhập
+        self.assertEqual(self.client.get("/auth/profile").status_code, 302)
+        self.assertEqual(self.client.get("/auth/change-password").status_code, 302)
+
+        # 2. Đăng nhập BQT và kiểm tra Header trên Dashboard
+        self._login("bqt_admin")
+        dash_res = self.client.get("/dashboard")
+        self.assertEqual(dash_res.status_code, 200)
+        dash_html = dash_res.get_data(as_text=True)
+
+        # Logo BlueMoon trỏ về trang chủ giới thiệu ("/")
+        self.assertIn('<a href="/" class="bm-brand-link"', dash_html)
+        # Menu Tổng quan vẫn trỏ về Dashboard ("/dashboard")
+        self.assertIn('href="/dashboard"', dash_html)
+        self.assertIn("<span>Tổng quan</span>", dash_html)
+        # Nút "Trang chủ" trên thanh Header đã bị xóa hoàn toàn
+        self.assertNotIn("<span>Trang chủ</span>", dash_html)
+
+        # Trang chủ giới thiệu ("/") vẫn hoạt động bình thường khi đã đăng nhập
+        landing_res = self.client.get("/")
+        self.assertEqual(landing_res.status_code, 200)
+        self.assertIn("Chung cư BlueMoon", landing_res.get_data(as_text=True))
+
+        # 3. Trang Tài khoản cá nhân (/auth/profile) chỉ hiển thị thông tin hồ sơ, không có form đổi mật khẩu
+        prof_res = self.client.get("/auth/profile")
+        self.assertEqual(prof_res.status_code, 200)
+        prof_html = prof_res.get_data(as_text=True)
+        self._assert_no_uc_labels(prof_html, "/auth/profile")
+        self.assertIn("Thông tin hồ sơ cá nhân", prof_html)
+        self.assertIn('name="username_ro"', prof_html)
+        self.assertIn('name="role_ro"', prof_html)
+        self.assertIn('name="full_name"', prof_html)
+        self.assertIn('name="phone"', prof_html)
+        self.assertIn('name="email"', prof_html)
+        self.assertNotIn('name="current_password"', prof_html)
+        self.assertNotIn('name="new_password"', prof_html)
+        self.assertNotIn('name="confirm_new_password"', prof_html)
+        # Có liên kết điều hướng sang trang Đổi mật khẩu
+        self.assertIn('href="/auth/change-password"', prof_html)
+
+        # 4. Trang Đổi mật khẩu (/auth/change-password) chỉ hiển thị form đổi mật khẩu, không có form hồ sơ
+        pw_res = self.client.get("/auth/change-password")
+        self.assertEqual(pw_res.status_code, 200)
+        pw_html = pw_res.get_data(as_text=True)
+        self._assert_no_uc_labels(pw_html, "/auth/change-password")
+        self.assertIn('name="current_password"', pw_html)
+        self.assertIn('name="new_password"', pw_html)
+        self.assertIn('name="confirm_new_password"', pw_html)
+        self.assertIn("Cập nhật mật khẩu", pw_html)
+        self.assertNotIn('name="username_ro"', pw_html)
+        self.assertNotIn('name="phone"', pw_html)
+        self.assertNotIn('name="email"', pw_html)
+        # Breadcrumb phản ánh đúng: Trang tổng quan -> Tài khoản cá nhân -> Đổi mật khẩu
+        self.assertIn('href="/auth/profile"', pw_html)
+        self.assertIn('<li class="breadcrumb-item active" aria-current="page">Đổi mật khẩu</li>', pw_html)
+
+        # 5. Kiểm tra validation trên trang /auth/change-password (sai mật khẩu hiện tại, mật khẩu yếu, không khớp)
+        token = self._get_csrf("/auth/change-password")
+        bad_pw_res = self.client.post(
+            "/auth/change-password",
+            data={
+                "csrf_token": token,
+                "current_password": "WrongPassword1",
+                "new_password": "123",
+                "confirm_new_password": "456",
+            },
+        )
+        self.assertEqual(bad_pw_res.status_code, 200)
+        bad_pw_html = bad_pw_res.get_data(as_text=True)
+        self.assertIn("Mật khẩu hiện tại không đúng.", bad_pw_html)
+        self.assertIn("Xác nhận mật khẩu mới không trùng khớp.", bad_pw_html)
+        # Sau lỗi validation vẫn ở trang Đổi mật khẩu (không hiện form hồ sơ)
+        self.assertNotIn('name="username_ro"', bad_pw_html)
+
+        # 6. Đổi mật khẩu hợp lệ thành công và đăng nhập lại bằng mật khẩu mới
+        token = self._get_csrf("/auth/change-password")
+        ok_pw_res = self.client.post(
+            "/auth/change-password",
+            data={
+                "csrf_token": token,
+                "current_password": "BlueMoon@2026",
+                "new_password": "NewPassword456",
+                "confirm_new_password": "NewPassword456",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(ok_pw_res.status_code, 200)
+        self.assertIn("Đổi mật khẩu thành công.", ok_pw_res.get_data(as_text=True))
+
+        # Đăng xuất và đăng nhập lại bằng mật khẩu mới
+        token = self._get_csrf("/auth/profile")
+        self.client.post("/auth/logout", data={"csrf_token": token})
+        relogin = self._login("bqt_admin", "NewPassword456")
+        self.assertEqual(relogin.status_code, 200)
+        self.assertIn("Tổng quan", relogin.get_data(as_text=True))
+
 
 if __name__ == "__main__":
     unittest.main()

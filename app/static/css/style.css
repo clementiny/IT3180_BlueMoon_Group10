@@ -219,10 +219,35 @@ textarea:focus-visible,
   text-decoration: none;
   color: #FFFFFF;
   flex-shrink: 0;
+  padding: 0.3rem 0.6rem 0.3rem 0.3rem;
+  margin: -0.3rem 0 -0.3rem -0.3rem;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.16s ease, box-shadow 0.18s ease;
+}
+
+.bm-brand-link svg {
+  transition: transform 0.2s ease, filter 0.2s ease;
+  flex-shrink: 0;
 }
 
 .bm-brand-link:hover {
   color: #FFFFFF;
+  background-color: rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 0 0 1px rgba(199, 210, 254, 0.24);
+}
+
+.bm-brand-link:hover svg {
+  transform: scale(1.05);
+  filter: drop-shadow(0 0 8px rgba(199, 210, 254, 0.5));
+}
+
+.bm-brand-link:hover .bm-brand-wordmark {
+  color: #FEF9C3;
+}
+
+.bm-brand-link:active {
+  transform: scale(0.985);
 }
 
 .bm-brand-wordmark {
@@ -231,6 +256,7 @@ textarea:focus-visible,
   font-size: 1.08rem;
   letter-spacing: -0.01em;
   line-height: 1.1;
+  transition: color 0.18s ease;
 }
 
 .bm-brand-sub {
@@ -2069,6 +2095,79 @@ textarea:focus-visible,
   }
   .bm-landing-3d-caption {
     display: none;
+  }
+}
+
+/* ==========================================================================
+   Account Pages (Profile & Change Password — Separated Focused Layout)
+   ========================================================================== */
+.bm-account-shell {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.bm-account-nav {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  padding: 0.3rem;
+  background-color: #FFFFFF;
+  border: 1px solid var(--bm-border);
+  border-radius: 12px;
+  box-shadow: var(--bm-shadow-xs);
+}
+
+.bm-account-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--bm-ink-2);
+  text-decoration: none;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.bm-account-nav-link:hover {
+  background-color: var(--bm-primary-soft);
+  color: var(--bm-primary);
+}
+
+.bm-account-nav-link.is-active {
+  background-color: var(--bm-navy);
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(15, 28, 63, 0.22);
+}
+
+.bm-account-note {
+  display: flex;
+  align-items: flex-start;
+  padding: 0.65rem 0.85rem;
+  background-color: var(--bm-primary-soft);
+  border: 1px solid rgba(79, 93, 232, 0.18);
+  border-radius: 10px;
+  line-height: 1.45;
+}
+
+@media (max-width: 575.98px) {
+  .bm-account-nav {
+    display: flex;
+    width: 100%;
+  }
+
+  .bm-account-nav-link {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 0.5rem 0.6rem;
+    font-size: 0.83rem;
+  }
+
+  .bm-account-shell .card-header,
+  .bm-account-shell .card-body {
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
   }
 }
 
