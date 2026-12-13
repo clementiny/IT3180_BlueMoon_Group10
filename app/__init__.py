@@ -535,13 +535,14 @@ def _register_core_routes(app: Flask) -> None:
             .all()
         )
         total_debt = sum(inv.remaining_debt for inv in invoices)
-        pending_amount = sum(
-            p.amount
-            for p in Payment.query.filter_by(
-                household_id=household.id,
-                payment_type=PAYMENT_MANDATORY,
-                status=PAYMENT_PENDING,
-            ).all()
+        pending_amount = int(
+            db.session.query(func.coalesce(func.sum(Payment.amount), 0))
+            .filter(
+                Payment.household_id == household.id,
+                Payment.status == PAYMENT_PENDING,
+            )
+            .scalar()
+            or 0
         )
         confirmed_voluntary = sum(
             p.amount

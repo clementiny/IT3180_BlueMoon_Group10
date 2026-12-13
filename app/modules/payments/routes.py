@@ -185,7 +185,15 @@ def obligations():
     )
 
     total_debt = sum(inv.remaining_debt for inv in all_invoices)
-    total_pending = sum(inv.pending_amount for inv in all_invoices)
+    total_pending = int(
+        db.session.query(func.coalesce(func.sum(Payment.amount), 0))
+        .filter(
+            Payment.household_id == hh_id,
+            Payment.status == PAYMENT_PENDING,
+        )
+        .scalar()
+        or 0
+    )
     total_avail = sum(inv.available_debt for inv in all_invoices)
 
     invoices = []

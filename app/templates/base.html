@@ -76,7 +76,7 @@
 {% set is_fee_group = ep in ('fees.categories', 'fees.billing_periods', 'fees.send_notifications') %}
 {% set is_pay_group = ep in ('payments.reconcile_mandatory', 'payments.reconcile_voluntary') %}
 {% set is_rep_group = ep in ('reports.household_status', 'reports.mandatory_stats', 'reports.voluntary_stats') %}
-{% set total_pending = (pending_mandatory_count or 0) + (pending_voluntary_count or 0) %}
+{% set nav_total_pending = (pending_mandatory_count or 0) + (pending_voluntary_count or 0) %}
 
 <div class="d-flex flex-column min-vh-100">
   <!-- Single Cosmic Starry Horizontal Topbar -->
@@ -197,8 +197,8 @@
                 <button type="button" class="bm-dd-trigger {% if is_pay_group %}active{% endif %}" aria-expanded="false">
                   <i class="bi bi-cash-coin" aria-hidden="true"></i>
                   <span>Thu &amp; Đối soát</span>
-                  {% if total_pending > 0 %}
-                  <span class="bm-badge-indigo" aria-label="{{ total_pending }} giao dịch chờ đối soát">{{ total_pending }}</span>
+                  {% if nav_total_pending > 0 %}
+                  <span class="bm-badge-indigo" aria-label="{{ nav_total_pending }} giao dịch chờ đối soát">{{ nav_total_pending }}</span>
                   {% endif %}
                   <i class="bi bi-chevron-down bm-dd-caret" aria-hidden="true"></i>
                 </button>
