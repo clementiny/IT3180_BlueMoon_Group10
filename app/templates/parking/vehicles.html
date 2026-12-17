@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+{% from "macros.html" import render_status_badge, render_empty_state, render_table_toolbar %}
+
+{% block title %}Phương tiện gửi xe{% endblock %}
+{% block page_title %}Quản lý phương tiện &amp; Phí gửi xe{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="Đường dẫn vị trí" class="bm-breadcrumb mb-3">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}" class="text-decoration-none">Trang tổng quan</a></li>
+    <li class="breadcrumb-item">Dân cư</li>
+    <li class="breadcrumb-item active" aria-current="page">Phương tiện gửi xe</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 small mb-3">
+  <div>
+    <i class="bi bi-car-front-fill me-1" aria-hidden="true"></i>
+    <strong>Biểu phí gửi xe hiện hành:</strong> Áp dụng tự động theo số xe đang gửi khi chốt kỳ thu phí tháng
+    (Xe máy: <strong>{{ rates['MOTORBIKE']|vnd }} đ/xe/tháng</strong> · Ô tô: <strong>{{ rates['CAR']|vnd }} đ/xe/tháng</strong>).
+  </div>
+  <a href="{{ url_for('fees.categories') }}" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+    <i class="bi bi-sliders me-1" aria-hidden="true"></i>Chỉnh đơn giá gửi xe
+  </a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="bm-kpi-minimal">
+      <div class="bm-kpi-minimal-label">Tổng xe đang gửi</div>
+      <div class="bm-kpi-minimal-value">{{ total_active }} <span class="fs-6 fw-normal text-muted">xe</span></div>
+      <div class="bm-kpi-minimal-sub">Đang hoạt động trên toàn tòa nhà</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="bm-kpi-minimal">
+      <div class="bm-kpi-minimal-label">Xe máy ({{ rates['MOTORBIKE']|vnd }} đ)</div>
+      <div class="bm-kpi-minimal-value text-info-emphasis">{{ active_motorbikes }} <span class="fs-6 fw-normal text-muted">xe</span></div>
+      <div class="bm-kpi-minimal-sub">Thành tiền: {{ (active_motorbikes * rates['MOTORBIKE'])|vnd }} đ/tháng</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="bm-kpi-minimal">
+      <div class="bm-kpi-minimal-label">Ô tô ({{ rates['CAR']|vnd }} đ)</div>
+      <div class="bm-kpi-minimal-value text-primary">{{ active_cars }} <span class="fs-6 fw-normal text-muted">xe</span></div>
+      <div class="bm-kpi-minimal-sub">Thành tiền: {{ (active_cars * rates['CAR'])|vnd }} đ/tháng</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="bm-kpi-minimal">
+      <div class="bm-kpi-minimal-label">Dự thu gửi xe / tháng</div>
+      <div class="bm-kpi-minimal-value" style="color: #15803D;">{{ estimated_monthly|vnd }} <span class="fs-6 fw-normal text-muted">đ</span></div>
+      <div class="bm-kpi-minimal-sub">Tự động cộng vào phiếu thu tháng</div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div class="small text-muted">
+    Hiển thị <strong>{{ vehicles|length }}</strong> phương tiện theo điều kiện lọc hiện tại.
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('fees.billing_periods') }}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+      <i class="bi bi-calendar2-check me-1" aria-hidden="true"></i>Lập kỳ phí bắt buộc
+    </a>
+    <button type="button" class="btn btn-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#modalAddVehicle">
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Đăng ký phương tiện
+    </button>
+  </div>
+</div>
+
+{% call render_table_toolbar(url_for("parking.vehicles"), search_value=q, search_placeholder="Tìm căn hộ, chủ hộ, biển số, ghi chú...", reset_url=url_for("parking.vehicles"), has_filters=has_filters) %}
+  <div class="col-12 col-md-3">
+    <label for="f-hh" class="form-label small fw-medium mb-1">Căn hộ / Hộ gia đình</label>
+    <select id="f-hh" name="household_id" class="form-select form-select-sm bm-bright-input">
+      <option value="">Tất cả hộ đang cư trú</option>
+      {% for hh in active_households %}
+      <option value="{{ hh.id }}" {% if household_id_q == hh.id %}selected{% endif %}>Căn {{ hh.apartment.apartment_number }} ({{ hh.household_code }})</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-2">
+    <label for="f-vtype" class="form-label small fw-medium mb-1">Loại xe</label>
+    <select id="f-vtype" name="vehicle_type" class="form-select form-select-sm bm-bright-input">
+      <option value="">Tất cả loại xe</option>
+      <option value="MOTORBIKE" {% if vtype == 'MOTORBIKE' %}selected{% endif %}>Xe máy</option>
+      <option value="CAR" {% if vtype == 'CAR' %}selected{% endif %}>Ô tô</option>
+    </select>
+  </div>
+  <div class="col-6 col-md-2">
+    <label for="f-vstatus" class="form-label small fw-medium mb-1">Trạng thái</label>
+    <select id="f-vstatus" name="status" class="form-select form-select-sm bm-bright-input">
+      <option value="">Tất cả trạng thái</option>
+      <option value="ACTIVE" {% if status_q == 'ACTIVE' %}selected{% endif %}>Đang gửi</option>
+      <option value="INACTIVE" {% if status_q == 'INACTIVE' %}selected{% endif %}>Đã hủy gửi</option>
+    </select>
+  </div>
+{% endcall %}
+
+<div class="card bm-card">
+  <div class="card-body p-0">
+    {% if vehicles %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead>
+          <tr>
+            <th class="center-col ps-3">STT</th>
+            <th class="text-col">Căn hộ &amp; Chủ hộ</th>
+            <th class="text-col">Loại xe</th>
+            <th class="text-col">Biển kiểm soát</th>
+            <th class="center-col">Ngày ĐK / Hủy</th>
+            <th class="num-col">Phí/tháng (VNĐ)</th>
+            <th class="text-col">Trạng thái</th>
+            <th class="text-col">Mô tả / Ghi chú</th>
+            <th class="center-col pe-3">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for v in vehicles %}
+          {% set hh = v.household %}
+          {% set head = hh.head_resident if hh else None %}
+          {% set rate = rates['MOTORBIKE'] if v.vehicle_type == 'MOTORBIKE' else rates['CAR'] %}
+          <tr>
+            <td class="center-col ps-3 text-muted">{{ loop.index }}</td>
+            <td class="text-col">
+              <div class="fw-semibold text-dark">Căn {{ hh.apartment.apartment_number if hh and hh.apartment else '—' }} <span class="text-muted fw-normal">({{ hh.household_code if hh else '' }})</span></div>
+              <div class="text-muted" style="font-size: 0.76rem;">{{ head.full_name if head else '—' }}</div>
+            </td>
+            <td class="text-col">
+              <span class="badge rounded-pill fw-medium px-2 py-1 {{ v.vehicle_type|status_badge }}">
+                <i class="bi {{ 'bi-bicycle' if v.vehicle_type == 'MOTORBIKE' else 'bi-car-front-fill' }} me-1" aria-hidden="true"></i>{{ v.vehicle_type|status_label }}
+              </span>
+            </td>
+            <td class="text-col">
+              <div class="fw-bold text-dark"><code>{{ v.license_plate }}</code></div>
+            </td>
+            <td class="center-col text-muted">
+              <div>{{ v.registered_date|date_vn }}</div>
+              {% if v.cancelled_date %}
+              <div style="font-size: 0.74rem;">Hủy: {{ v.cancelled_date|date_vn }}</div>
+              {% endif %}
+            </td>
+            <td class="num-col fw-semibold {% if v.status == 'ACTIVE' %}text-dark{% else %}text-muted text-decoration-line-through{% endif %}">
+              {{ rate|vnd }}
+            </td>
+            <td class="text-col">
+              <span class="badge rounded-pill fw-medium px-2 py-1 {{ v.status|vehicle_status_badge }}">
+                {{ v.status|vehicle_status_label }}
+              </span>
+            </td>
+            <td class="text-col text-muted">{{ v.notes or '—' }}</td>
+            <td class="center-col pe-3 text-nowrap">
+              {% if v.status == 'ACTIVE' %}
+              <div class="d-inline-flex align-items-center gap-1">
+                <button type="button" class="bm-row-action-btn" data-bs-toggle="modal" data-bs-target="#modalEditVehicle{{ v.id }}">
+                  Sửa
+                </button>
+                <form method="post" action="{{ url_for('parking.cancel_vehicle', vehicle_id=v.id) }}"
+                      data-confirm-title="Xác nhận hủy gửi phương tiện"
+                      data-confirm-message="Ngừng tính phí gửi xe tháng cho biển số {{ v.license_plate }}?"
+                      data-confirm-btn="Hủy gửi xe"
+                      data-confirm-variant="danger">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="bm-row-action-btn text-danger border-danger-subtle">Hủy gửi</button>
+                </form>
+              </div>
+              {% else %}
+              <span class="text-muted small">Chỉ xem</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      {{ render_empty_state("Không tìm thấy phương tiện phù hợp", "Thử thay đổi bộ lọc hoặc bấm 'Đăng ký phương tiện' để thêm mới.", icon="bi-car-front") }}
+    {% endif %}
+  </div>
+</div>
+
+<!-- Modal Đăng ký phương tiện -->
+<div class="modal fade" id="modalAddVehicle" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content bm-card">
+      <div class="modal-header">
+        <h3 class="modal-title h6 fw-bold"><i class="bi bi-car-front me-2 text-primary" aria-hidden="true"></i>Đăng ký phương tiện gửi xe mới</h3>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <form method="post" action="{{ url_for('parking.create_vehicle') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-medium">Hộ gia đình / Căn hộ <span class="text-danger">*</span></label>
+              <select name="household_id" class="form-select form-select-sm bm-bright-input" required>
+                <option value="">-- Chọn căn hộ đang cư trú --</option>
+                {% for hh in active_households %}
+                {% set hd = hh.head_resident %}
+                <option value="{{ hh.id }}">Căn {{ hh.apartment.apartment_number }} – {{ hh.household_code }} ({{ hd.full_name if hd else 'Chủ hộ' }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-medium">Loại phương tiện <span class="text-danger">*</span></label>
+              <select name="vehicle_type" class="form-select form-select-sm bm-bright-input" required>
+                <option value="MOTORBIKE">Xe máy ({{ rates['MOTORBIKE']|vnd }} đ/tháng)</option>
+                <option value="CAR">Ô tô ({{ rates['CAR']|vnd }} đ/tháng)</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-medium">Biển kiểm soát <span class="text-danger">*</span></label>
+              <input type="text" name="license_plate" class="form-control form-control-sm bm-bright-input" placeholder="VD: 29B1-567.89" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-medium">Ngày đăng ký <span class="text-danger">*</span></label>
+              <input type="date" name="registered_date" value="{{ today_iso }}" class="form-control form-control-sm bm-bright-input" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-medium">Mô tả xe / Ghi chú</label>
+              <input type="text" name="notes" class="form-control form-control-sm bm-bright-input" placeholder="VD: Honda SH 150i Đen - Hầm B1">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn btn-primary btn-sm">Lưu đăng ký xe</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Sửa thông tin phương tiện (Chỉ cho phép sửa xe đang ACTIVE) -->
+{% for v in vehicles %}
+{% if v.status == 'ACTIVE' %}
+{% set hh = v.household %}
+<div class="modal fade" id="modalEditVehicle{{ v.id }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content bm-card">
+      <div class="modal-header">
+        <h3 class="modal-title h6 fw-bold">Cập nhật xe {{ v.license_plate }}</h3>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <form method="post" action="{{ url_for('parking.update_vehicle', vehicle_id=v.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label small fw-medium">Hộ gia đình / Căn hộ</label>
+            <input type="text"
+                   value="Căn {{ hh.apartment.apartment_number if hh and hh.apartment else '—' }} ({{ hh.household_code if hh else '' }})"
+                   class="form-control form-control-sm" readonly>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-medium">Loại phương tiện <span class="text-danger">*</span></label>
+            <select name="vehicle_type" class="form-select form-select-sm bm-bright-input" required>
+              <option value="MOTORBIKE" {% if v.vehicle_type == 'MOTORBIKE' %}selected{% endif %}>Xe máy ({{ rates['MOTORBIKE']|vnd }} đ/tháng)</option>
+              <option value="CAR" {% if v.vehicle_type == 'CAR' %}selected{% endif %}>Ô tô ({{ rates['CAR']|vnd }} đ/tháng)</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-medium">Biển kiểm soát <span class="text-danger">*</span></label>
+            <input type="text" name="license_plate" value="{{ v.license_plate }}" maxlength="20" class="form-control form-control-sm bm-bright-input" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-medium">Mô tả xe / Ghi chú</label>
+            <input type="text" name="notes" value="{{ v.notes or '' }}" maxlength="255" class="form-control form-control-sm bm-bright-input">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn btn-primary btn-sm">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endfor %}
+{% endblock %}
