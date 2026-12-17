@@ -149,6 +149,48 @@
   </div>
 </div>
 
+<div class="card bm-card mb-4">
+  <div class="card-header bg-transparent border-bottom py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h3 class="h6 fw-bold mb-0">Tổng hợp cơ cấu phí theo 3 nhóm (Vận hành / Gửi xe / Thu hộ)</h3>
+    <span class="small text-muted">Số liệu snapshot theo kỳ đã lọc</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead>
+          <tr>
+            <th class="text-col ps-3">Nhóm khoản phí</th>
+            <th class="num-col">Phải thu (VNĐ)</th>
+            <th class="num-col">Đã thu (VNĐ)</th>
+            <th class="num-col">Còn nợ (VNĐ)</th>
+            <th class="num-col pe-3">Tỷ trọng (%)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for g in stats.group_breakdown %}
+          <tr>
+            <td class="text-col ps-3 fw-semibold">
+              <span class="d-inline-block rounded-circle me-2" style="width: 10px; height: 10px; background-color: {{ g.color }};"></span>{{ g.label }}
+            </td>
+            <td class="num-col">{{ g.expected|vnd }}</td>
+            <td class="num-col fw-semibold" style="color: #15803D;">{{ g.collected|vnd }}</td>
+            <td class="num-col fw-semibold" style="color: {% if g.debt > 0 %}#BE123C{% else %}#6B7280{% endif %};">{{ g.debt|vnd }}</td>
+            <td class="num-col pe-3 fw-bold">{{ g.share_pct|pct }}</td>
+          </tr>
+          {% endfor %}
+          <tr class="table-light fw-bold">
+            <td class="text-col ps-3">TỔNG CỘNG</td>
+            <td class="num-col">{{ stats.group_totals.expected|vnd }}</td>
+            <td class="num-col" style="color: #15803D;">{{ stats.group_totals.collected|vnd }}</td>
+            <td class="num-col" style="color: #BE123C;">{{ stats.group_totals.debt|vnd }}</td>
+            <td class="num-col pe-3">{{ (100.0 if stats.group_totals.expected > 0 else 0.0)|pct }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
 <div class="row g-3">
   <div class="col-12 col-lg-8">
     <div class="card bm-card h-100">
@@ -163,10 +205,14 @@
   <div class="col-12 col-lg-4">
     <div class="card bm-card h-100">
       <div class="card-header bg-transparent border-bottom py-2 px-3">
-        <h3 class="h6 fw-bold mb-0">Cơ cấu theo loại phí bắt buộc</h3>
+        <h3 class="h6 fw-bold mb-0">Cơ cấu 3 nhóm phí bắt buộc</h3>
       </div>
-      <div class="card-body">
+      <div class="card-body d-flex align-items-center justify-content-center">
+        {% if stats.group_totals.expected > 0 %}
         <canvas id="mandatoryDoughnutChart" height="190"></canvas>
+        {% else %}
+        <p class="text-muted small mb-0 text-center">Chưa phát sinh số tiền phải thu trong khoảng kỳ đang chọn.</p>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -214,6 +260,12 @@
   </div>
 </div>
 {% endfor %}
+{% else %}
+  <div class="card bm-card">
+    <div class="card-body p-0">
+      {{ render_empty_state("Không có dữ liệu thống kê phù hợp", "Chưa có hóa đơn thuộc loại phí hoặc khoảng kỳ đang chọn.", icon="bi-bar-chart") }}
+    </div>
+  </div>
 {% endif %}
 {% endblock %}
 
@@ -241,15 +293,16 @@
     });
   }
 
-  const structLabels = {{ stats.structure.keys() | list | tojson }};
-  const structValues = {{ stats.structure.values() | list | tojson }};
+  const structLabels = {{ stats.group_breakdown | map(attribute='label') | list | tojson }};
+  const structValues = {{ stats.group_breakdown | map(attribute='expected') | list | tojson }};
+  const structColors = {{ stats.group_breakdown | map(attribute='color') | list | tojson }};
   const doughCtx = document.getElementById("mandatoryDoughnutChart");
-  if (doughCtx && structLabels.length) {
+  if (doughCtx && structValues.some(v => v > 0)) {
     new Chart(doughCtx, {
       type: "doughnut",
       data: {
         labels: structLabels,
-        datasets: [{ data: structValues, backgroundColor: ["#2563eb", "#0ea5e9", "#6366f1", "#14b8a6"] }]
+        datasets: [{ data: structValues, backgroundColor: structColors }]
       },
       options: { responsive: true, plugins: { legend: { position: "bottom" } } }
     });
