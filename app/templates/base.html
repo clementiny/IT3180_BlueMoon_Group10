@@ -72,8 +72,8 @@
 
 {% if current_user %}
 {% set ep = request.endpoint or '' %}
-{% set is_res_group = ep in ('residents.households', 'residents.members', 'residents.temporary', 'residents.search') %}
-{% set is_fee_group = ep in ('fees.categories', 'fees.billing_periods', 'fees.send_notifications') %}
+{% set is_res_group = ep in ('residents.households', 'residents.members', 'residents.temporary', 'residents.search', 'parking.vehicles') %}
+{% set is_fee_group = ep in ('fees.categories', 'fees.billing_periods', 'fees.send_notifications', 'utilities.bills') %}
 {% set is_pay_group = ep in ('payments.reconcile_mandatory', 'payments.reconcile_voluntary') %}
 {% set is_rep_group = ep in ('reports.household_status', 'reports.mandatory_stats', 'reports.voluntary_stats') %}
 {% set nav_total_pending = (pending_mandatory_count or 0) + (pending_voluntary_count or 0) %}
@@ -154,6 +154,13 @@
                         <div class="bm-dd-desc">Tìm kiếm nhanh và xuất danh sách Excel</div>
                       </span>
                     </a>
+                    <a class="bm-dd-item {% if ep == 'parking.vehicles' %}active{% endif %}" href="{{ url_for('parking.vehicles') }}" data-cmd-item data-cmd-group="Dân cư">
+                      <span class="bm-dd-icon"><i class="bi bi-car-front"></i></span>
+                      <span>
+                        <div class="bm-dd-title">Phương tiện gửi xe</div>
+                        <div class="bm-dd-desc">Quản lý xe máy, ô tô đăng ký theo hộ gia đình</div>
+                      </span>
+                    </a>
                   </div>
                 </div>
               </li>
@@ -172,6 +179,13 @@
                       <span>
                         <div class="bm-dd-title">Danh mục khoản thu</div>
                         <div class="bm-dd-desc">Cấu hình biểu phí bắt buộc &amp; quỹ tự nguyện</div>
+                      </span>
+                    </a>
+                    <a class="bm-dd-item {% if ep == 'utilities.bills' %}active{% endif %}" href="{{ url_for('utilities.bills') }}" data-cmd-item data-cmd-group="Khoản thu">
+                      <span class="bm-dd-icon"><i class="bi bi-lightning-charge"></i></span>
+                      <span>
+                        <div class="bm-dd-title">Thu hộ Điện – Nước – Internet</div>
+                        <div class="bm-dd-desc">Nhập số tiền thu hộ hàng tháng theo thông báo NCC</div>
                       </span>
                     </a>
                     <a class="bm-dd-item {% if ep == 'fees.billing_periods' %}active{% endif %}" href="{{ url_for('fees.billing_periods') }}" data-cmd-item data-cmd-group="Khoản thu">
@@ -271,6 +285,12 @@
                 <a class="bm-topnav-link {% if ep == 'residents.my_household' %}active{% endif %}" href="{{ url_for('residents.my_household') }}" data-cmd-item data-cmd-group="Cư dân">
                   <i class="bi bi-house-heart" aria-hidden="true"></i>
                   <span>Hộ gia đình</span>
+                </a>
+              </li>
+              <li>
+                <a class="bm-topnav-link {% if ep == 'parking.my_vehicles' %}active{% endif %}" href="{{ url_for('parking.my_vehicles') }}" data-cmd-item data-cmd-group="Cư dân">
+                  <i class="bi bi-car-front" aria-hidden="true"></i>
+                  <span>Phương tiện</span>
                 </a>
               </li>
               <li>
@@ -389,9 +409,11 @@
         <a class="bm-mobile-link {% if ep == 'residents.members' %}active{% endif %}" href="{{ url_for('residents.members') }}"><i class="bi bi-people"></i><span>Nhân khẩu &amp; Biến động</span></a>
         <a class="bm-mobile-link {% if ep == 'residents.temporary' %}active{% endif %}" href="{{ url_for('residents.temporary') }}"><i class="bi bi-person-vcard"></i><span>Tạm trú &amp; Tạm vắng</span></a>
         <a class="bm-mobile-link {% if ep == 'residents.search' %}active{% endif %}" href="{{ url_for('residents.search') }}"><i class="bi bi-search"></i><span>Tra cứu &amp; Xuất DS</span></a>
+        <a class="bm-mobile-link {% if ep == 'parking.vehicles' %}active{% endif %}" href="{{ url_for('parking.vehicles') }}"><i class="bi bi-car-front"></i><span>Phương tiện gửi xe</span></a>
 
         <div class="bm-mobile-heading">Khoản thu &amp; Thông báo</div>
         <a class="bm-mobile-link {% if ep == 'fees.categories' %}active{% endif %}" href="{{ url_for('fees.categories') }}"><i class="bi bi-tags"></i><span>Danh mục khoản thu</span></a>
+        <a class="bm-mobile-link {% if ep == 'utilities.bills' %}active{% endif %}" href="{{ url_for('utilities.bills') }}"><i class="bi bi-lightning-charge"></i><span>Thu hộ Điện – Nước – Internet</span></a>
         <a class="bm-mobile-link {% if ep == 'fees.billing_periods' %}active{% endif %}" href="{{ url_for('fees.billing_periods') }}"><i class="bi bi-calendar2-check"></i><span>Lập kỳ phí bắt buộc</span></a>
         <a class="bm-mobile-link {% if ep == 'fees.send_notifications' %}active{% endif %}" href="{{ url_for('fees.send_notifications') }}"><i class="bi bi-megaphone"></i><span>Gửi thông báo thu phí</span></a>
 
@@ -412,6 +434,7 @@
       {% elif current_user.role == ROLE_RESIDENT %}
         <div class="bm-mobile-heading">Cổng thông tin Cư dân</div>
         <a class="bm-mobile-link {% if ep == 'residents.my_household' %}active{% endif %}" href="{{ url_for('residents.my_household') }}"><i class="bi bi-house-heart"></i><span>Thông tin hộ gia đình</span></a>
+        <a class="bm-mobile-link {% if ep == 'parking.my_vehicles' %}active{% endif %}" href="{{ url_for('parking.my_vehicles') }}"><i class="bi bi-car-front"></i><span>Phương tiện gửi xe</span></a>
         <a class="bm-mobile-link justify-content-between {% if ep in ('payments.notifications', 'payments.notification_detail') %}active{% endif %}" href="{{ url_for('payments.notifications') }}">
           <span class="d-flex align-items-center gap-2"><i class="bi bi-bell"></i><span>Thông báo thu phí</span></span>
           {% if unread_notif_count > 0 %}<span class="bm-badge-red">{{ unread_notif_count }}</span>{% endif %}
