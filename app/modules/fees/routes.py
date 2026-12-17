@@ -1,6 +1,7 @@
 """Blueprint Quản lý khoản thu & Thông báo thu phí — TV3 phụ trách (UC12–UC14)."""
 
 from datetime import date, timedelta
+from decimal import Decimal
 from math import ceil
 from flask import (
     Blueprint,
@@ -20,13 +21,21 @@ from app.decorators import bqt_required
 from app.models import (
     Apartment,
     BillingPeriod,
+    CALC_METHOD_PER_SQM,
+    CALC_METHOD_PER_VEHICLE,
+    CALC_METHOD_UTILITY_BILL,
     FEE_GROUP_MANDATORY,
     FEE_GROUP_VOLUNTARY,
     FEE_STATUS_CLOSED,
     FEE_STATUS_OPEN,
+    FEE_SUBTYPE_ELECTRICITY,
+    FEE_SUBTYPE_INTERNET,
     FEE_SUBTYPE_MANAGEMENT,
     FEE_SUBTYPE_OTHER,
+    FEE_SUBTYPE_PARKING_CAR,
+    FEE_SUBTYPE_PARKING_MOTORBIKE,
     FEE_SUBTYPE_SERVICE,
+    FEE_SUBTYPE_WATER,
     FeeType,
     HOUSEHOLD_ACTIVE,
     Household,
@@ -38,6 +47,9 @@ from app.models import (
     PERIOD_STATUS_FINALIZED,
     Payment,
     PaymentAllocation,
+    VEHICLE_ACTIVE,
+    VEHICLE_TYPE_CAR,
+    VEHICLE_TYPE_MOTORBIKE,
     db,
 )
 from app.utils import (
@@ -45,13 +57,22 @@ from app.utils import (
     format_date_vn,
     format_vnd,
     generate_sequence_code,
+    get_period_utility_map,
     parse_date_vn,
     today_vn,
 )
 
 fees_bp = Blueprint("fees", __name__, url_prefix="/fees")
 
-_STANDARD_MANDATORY_SUBTYPES = (FEE_SUBTYPE_SERVICE, FEE_SUBTYPE_MANAGEMENT)
+_ALL_MANDATORY_SUBTYPES = (
+    FEE_SUBTYPE_SERVICE,
+    FEE_SUBTYPE_MANAGEMENT,
+    FEE_SUBTYPE_PARKING_MOTORBIKE,
+    FEE_SUBTYPE_PARKING_CAR,
+    FEE_SUBTYPE_ELECTRICITY,
+    FEE_SUBTYPE_WATER,
+    FEE_SUBTYPE_INTERNET,
+)
 _BATCHES_PER_PAGE = 10
 
 
@@ -78,6 +99,9 @@ def _validate_mandatory_price(subtype: str, name: str, unit_price: int) -> str |
     elif subtype == FEE_SUBTYPE_MANAGEMENT:
         if unit_price < 7000:
             return "Đơn giá Phí quản lý chung cư tối thiểu là 7.000 đồng/m²/tháng."
+    elif subtype in (FEE_SUBTYPE_PARKING_MOTORBIKE, FEE_SUBTYPE_PARKING_CAR):
+        if unit_price <= 0:
+            return f"Đơn giá '{name}' phải là số nguyên dương (> 0 đồng/xe/tháng)."
     elif unit_price <= 0:
         return "Đơn giá phải là số nguyên dương (> 0)."
     return None
@@ -124,7 +148,7 @@ def _publish_mandatory_notifications(
         Invoice.query.options(
             selectinload(Invoice.household).selectinload(Household.apartment),
             selectinload(Invoice.household).selectinload(Household.residents),
-            selectinload(Invoice.items),
+            selectinload(Invoice.items).selectinload(InvoiceItem.fee_type),
             selectinload(Invoice.allocations).selectinload(PaymentAllocation.payment),
         )
         .join(Household, Invoice.household_id == Household.id)
@@ -160,7 +184,7 @@ def _publish_mandatory_notifications(
         ]
         for it in inv.items:
             lines.append(
-                f"• {it.fee_name_snapshot}: {format_area(it.area_sqm_snapshot)} m² × {format_vnd(it.unit_price_snapshot)} đ = {format_vnd(it.amount)} VNĐ"
+                f"• {it.fee_name_snapshot}: {it.formatted_formula} = {format_vnd(it.amount)} VNĐ"
             )
         lines.append(
             f"• Tổng phí kỳ {period.display_name}: {format_vnd(inv.total_amount)} VNĐ "
@@ -288,7 +312,7 @@ def _compute_period_preview(month: int, year: int, fee_ids: list[int], due_date:
     fee_types = FeeType.query.filter(
         FeeType.id.in_(unique_fee_ids),
         FeeType.fee_group == FEE_GROUP_MANDATORY,
-        FeeType.mandatory_subtype.in_(_STANDARD_MANDATORY_SUBTYPES),
+        FeeType.mandatory_subtype.in_(_ALL_MANDATORY_SUBTYPES),
         FeeType.is_effective_open,
     ).order_by(FeeType.id.asc()).all()
     if not fee_types or len(fee_types) != len(unique_fee_ids):
@@ -298,6 +322,7 @@ def _compute_period_preview(month: int, year: int, fee_ids: list[int], due_date:
         Household.query.options(
             selectinload(Household.apartment),
             selectinload(Household.residents),
+            selectinload(Household.vehicles),
         )
         .join(Apartment, Household.apartment_id == Apartment.id)
         .filter(Household.status == HOUSEHOLD_ACTIVE, Apartment.area_sqm > 0)
@@ -306,6 +331,8 @@ def _compute_period_preview(month: int, year: int, fee_ids: list[int], due_date:
     )
     if not active_households:
         return None, "Không có hộ gia đình đang cư trú hợp lệ để lập danh sách thu phí."
+
+    utility_map = get_period_utility_map(period_code)
 
     # Tính nợ kỳ trước cho từng hộ
     prior_invs = (
@@ -322,6 +349,9 @@ def _compute_period_preview(month: int, year: int, fee_ids: list[int], due_date:
     for inv in prior_invs:
         prior_debt_map[inv.household_id] = prior_debt_map.get(inv.household_id, 0) + inv.remaining_debt
 
+    has_utility_selected = any(ft.calc_method == CALC_METHOD_UTILITY_BILL for ft in fee_types)
+    missing_utility_apartments: list[str] = []
+
     rows = []
     total_period = 0
     total_prior = 0
@@ -329,11 +359,52 @@ def _compute_period_preview(month: int, year: int, fee_ids: list[int], due_date:
         area = hh.apartment.area_sqm
         items_detail = []
         hh_period_sum = 0
+        hh_utilities = utility_map.get(hh.id, {})
+        if has_utility_selected and not hh_utilities:
+            missing_utility_apartments.append(hh.apartment.apartment_number)
         for ft in fee_types:
-            amt = int(round(float(area) * int(ft.unit_price or 0)))
+            if ft.calc_method == CALC_METHOD_PER_VEHICLE:
+                target_vtype = (
+                    VEHICLE_TYPE_MOTORBIKE
+                    if ft.mandatory_subtype == FEE_SUBTYPE_PARKING_MOTORBIKE
+                    else VEHICLE_TYPE_CAR
+                )
+                matched_vehicles = [
+                    v
+                    for v in hh.vehicles
+                    if v.status == VEHICLE_ACTIVE and v.vehicle_type == target_vtype
+                ]
+                cnt = len(matched_vehicles)
+                if cnt == 0:
+                    continue
+                unit_price_snap = int(ft.unit_price or 0)
+                amt = cnt * unit_price_snap
+                qty_snap = Decimal(cnt)
+                area_snap = Decimal("0.00")
+                detail_note = "Biển số: " + ", ".join(v.license_plate for v in matched_vehicles)
+            elif ft.calc_method == CALC_METHOD_UTILITY_BILL:
+                bill = hh_utilities.get(ft.mandatory_subtype or "")
+                if bill is None or int(bill.amount or 0) <= 0:
+                    continue
+                amt = int(bill.amount)
+                qty_snap = Decimal("1.00")
+                area_snap = Decimal("0.00")
+                unit_price_snap = amt
+                detail_note = bill.notes
+            else:
+                unit_price_snap = int(ft.unit_price or 0)
+                amt = int(round(float(area) * unit_price_snap))
+                qty_snap = area
+                area_snap = area
+                detail_note = None
+
             hh_period_sum += amt
             items_detail.append({
                 "fee_type": ft,
+                "quantity": qty_snap,
+                "area_sqm": area_snap,
+                "unit_price": unit_price_snap,
+                "detail_note": detail_note,
                 "amount": amt,
             })
         prev_debt = prior_debt_map.get(hh.id, 0)
@@ -344,10 +415,16 @@ def _compute_period_preview(month: int, year: int, fee_ids: list[int], due_date:
             "head": hh.head_resident,
             "area": area,
             "items": items_detail,
+            "item_amounts": {it["fee_type"].id: it["amount"] for it in items_detail},
             "period_amount": hh_period_sum,
             "previous_debt": prev_debt,
             "grand_total": hh_period_sum + prev_debt,
         })
+
+    fee_totals = {
+        ft.id: sum(r["item_amounts"].get(ft.id, 0) for r in rows)
+        for ft in fee_types
+    }
 
     return {
         "month": month,
@@ -357,10 +434,13 @@ def _compute_period_preview(month: int, year: int, fee_ids: list[int], due_date:
         "due_date": due_date,
         "fee_types": fee_types,
         "fee_ids": [f.id for f in fee_types],
+        "fee_totals": fee_totals,
         "rows": rows,
         "total_period": total_period,
         "total_prior": total_prior,
         "grand_total": total_period + total_prior,
+        "has_utility_selected": has_utility_selected,
+        "missing_utility_apartments": missing_utility_apartments,
     }, None
 
 
@@ -372,18 +452,21 @@ def _compute_period_preview(month: int, year: int, fee_ids: list[int], due_date:
 @fees_bp.route("/categories", methods=["GET"])
 @bqt_required
 def categories():
-    """Danh sách danh mục khoản thu tách 2 nhóm: Phí bắt buộc (m²) và Đóng góp tự nguyện."""
+    """Danh sách danh mục khoản thu: Phí vận hành (m²), Phí gửi xe, Thu hộ tiện ích & Đóng góp tự nguyện."""
     today = today_vn()
     tomorrow = today + timedelta(days=1)
 
     mandatory_fees = (
         FeeType.query.filter(
             FeeType.fee_group == FEE_GROUP_MANDATORY,
-            FeeType.mandatory_subtype.in_(_STANDARD_MANDATORY_SUBTYPES),
+            FeeType.mandatory_subtype.in_(_ALL_MANDATORY_SUBTYPES),
         )
         .order_by(FeeType.status.desc(), FeeType.id.asc())
         .all()
     )
+    sqm_fees = [f for f in mandatory_fees if f.calc_method == CALC_METHOD_PER_SQM]
+    parking_fees = [f for f in mandatory_fees if f.calc_method == CALC_METHOD_PER_VEHICLE]
+    utility_fees = [f for f in mandatory_fees if f.calc_method == CALC_METHOD_UTILITY_BILL]
     voluntary_fees = (
         FeeType.query.filter_by(fee_group=FEE_GROUP_VOLUNTARY)
         .order_by(FeeType.status.desc(), FeeType.id.desc())
@@ -391,7 +474,8 @@ def categories():
     )
 
     open_mandatory_list = [f for f in mandatory_fees if f.is_effective_open]
-    mandatory_total_rate = sum(int(f.unit_price or 0) for f in open_mandatory_list)
+    open_sqm_list = [f for f in sqm_fees if f.is_effective_open]
+    mandatory_total_rate = sum(int(f.unit_price or 0) for f in open_sqm_list)
     open_voluntary_count = sum(1 for f in voluntary_fees if f.is_effective_open)
     closed_voluntary_count = len(voluntary_fees) - open_voluntary_count
 
@@ -402,6 +486,9 @@ def categories():
     return render_template(
         "fees/categories.html",
         mandatory_fees=mandatory_fees,
+        sqm_fees=sqm_fees,
+        parking_fees=parking_fees,
+        utility_fees=utility_fees,
         voluntary_fees=voluntary_fees,
         mandatory_open_count=len(open_mandatory_list),
         mandatory_total_rate=mandatory_total_rate,
@@ -586,13 +673,16 @@ def update_category(fee_id: int):
     unit_price = ft.unit_price
     suggested_amount = ft.suggested_amount
     if ft.fee_group == FEE_GROUP_MANDATORY:
-        try:
-            unit_price = int(raw_unit)
-            perr = _validate_mandatory_price(ft.mandatory_subtype or FEE_SUBTYPE_OTHER, name, unit_price)
-            if perr:
-                errors["unit_price"] = perr
-        except ValueError:
-            errors["unit_price"] = "Đơn giá mới phải là số nguyên hợp lệ."
+        if ft.calc_method == CALC_METHOD_UTILITY_BILL:
+            unit_price = None
+        else:
+            try:
+                unit_price = int(raw_unit)
+                perr = _validate_mandatory_price(ft.mandatory_subtype or FEE_SUBTYPE_OTHER, name, unit_price)
+                if perr:
+                    errors["unit_price"] = perr
+            except ValueError:
+                errors["unit_price"] = "Đơn giá mới phải là số nguyên hợp lệ."
     else:
         if raw_sug:
             try:
@@ -637,8 +727,16 @@ def update_category(fee_id: int):
 @fees_bp.route("/categories/<int:fee_id>/delete", methods=["POST"])
 @bqt_required
 def delete_category(fee_id: int):
-    """Xóa vật lý nếu chưa phát sinh dữ liệu tài chính/thông báo; ngược lại yêu cầu đóng đợt thu (xóa mềm)."""
+    """Xóa vật lý đợt đóng góp tự nguyện nếu chưa phát sinh dữ liệu; không xóa khoản phí bắt buộc hệ thống."""
     ft = db.get_or_404(FeeType, fee_id)
+    if ft.fee_group == FEE_GROUP_MANDATORY:
+        flash(
+            f"Khoản phí bắt buộc hệ thống '{ft.name}' không được phép xóa vật lý. "
+            "Vui lòng cập nhật đơn giá/thông tin hoặc chuyển trạng thái sang 'Đã đóng' nếu tạm ngưng áp dụng.",
+            "warning",
+        )
+        return redirect(url_for("fees.categories"))
+
     has_items = InvoiceItem.query.filter_by(fee_type_id=ft.id).first() is not None
     has_payments = Payment.query.filter_by(fee_type_id=ft.id).first() is not None
     has_notifs = Notification.query.filter_by(fee_type_id=ft.id).first() is not None
@@ -671,7 +769,7 @@ def billing_periods():
 
     open_mandatory = FeeType.query.filter(
         FeeType.fee_group == FEE_GROUP_MANDATORY,
-        FeeType.mandatory_subtype.in_(_STANDARD_MANDATORY_SUBTYPES),
+        FeeType.mandatory_subtype.in_(_ALL_MANDATORY_SUBTYPES),
         FeeType.is_effective_open,
     ).order_by(FeeType.id.asc()).all()
 
@@ -840,8 +938,10 @@ def commit_billing_period():
                         invoice_id=inv.id,
                         fee_type_id=ft.id,
                         fee_name_snapshot=ft.name,
-                        area_sqm_snapshot=r["area"],
-                        unit_price_snapshot=int(ft.unit_price),
+                        quantity_snapshot=it["quantity"],
+                        area_sqm_snapshot=it["area_sqm"],
+                        unit_price_snapshot=it["unit_price"],
+                        detail_note=it["detail_note"],
                         amount=it["amount"],
                     )
                 )
@@ -867,6 +967,14 @@ def commit_billing_period():
             "danger",
         )
         return redirect(url_for("fees.billing_periods"))
+
+    missing_apts = preview.get("missing_utility_apartments") or []
+    if missing_apts:
+        flash(
+            f"Lưu ý: {len(missing_apts)} căn hộ chưa có số liệu thu hộ Điện – Nước – Internet "
+            f"({', '.join(missing_apts)}) đã được mặc định tính 0đ.",
+            "warning",
+        )
 
     if auto_notify and batch_code:
         flash(
