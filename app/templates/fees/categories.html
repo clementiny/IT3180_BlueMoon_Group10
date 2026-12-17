@@ -47,11 +47,10 @@
     <i class="bi bi-info-circle-fill mt-1" style="color: var(--bm-primary);" aria-hidden="true"></i>
     <div>
       <strong>Quy trình áp dụng:</strong>
-      (1) <em>Phí bắt buộc định kỳ</em> (Dịch vụ &amp; Quản lý) chỉ cập nhật đơn giá tại đây, sau đó vào mục
+      (1) <em>Phí vận hành (Dịch vụ &amp; Quản lý)</em> và <em>Phí gửi xe (Xe máy &amp; Ô tô)</em> cập nhật đơn giá tại đây, sau đó vào mục
       <a href="{{ url_for('fees.billing_periods') }}" class="fw-semibold text-decoration-none">Lập kỳ phí bắt buộc</a>
-      để tính phí theo m² và phát hành xuống từng căn hộ.
+      để tính phí tự động theo diện tích m², số phương tiện và bảng thu hộ Điện – Nước – Internet.
       (2) <em>Đợt Đóng góp tự nguyện</em> khi tạo mới sẽ mở ngay trên Cổng Cư dân và tự động gửi thông báo tới các hộ.
-      Các loại phí bắt buộc theo tháng khác (tiền điện, tiền gửi xe...) sẽ được tích hợp tự động ở phiên bản v2.
     </div>
   </div>
 </div>
@@ -81,13 +80,21 @@
   </div>
 </div>
 
-<!-- Nhóm 1: Phí bắt buộc -->
+<!-- Nhóm 1: Phí bắt buộc (Vận hành, Gửi xe, Thu hộ tiện ích) -->
 <div class="card bm-card mb-4">
   <div class="card-header bg-transparent border-bottom py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <h3 class="h6 fw-bold mb-0">Nhóm Phí bắt buộc định kỳ <span class="fw-normal text-muted small">(VNĐ/m²/tháng)</span></h3>
-    <a href="{{ url_for('fees.billing_periods') }}" class="small fw-semibold text-decoration-none" style="color: var(--bm-primary);">
-      Lập kỳ thu phí &rarr;
-    </a>
+    <h3 class="h6 fw-bold mb-0">Nhóm Phí bắt buộc định kỳ <span class="fw-normal text-muted small">(Vận hành · Gửi xe · Thu hộ Điện – Nước – Internet)</span></h3>
+    <div class="d-flex flex-wrap align-items-center gap-3 small">
+      <a href="{{ url_for('parking.vehicles') }}" class="fw-semibold text-decoration-none" style="color: var(--bm-primary);">
+        Phương tiện gửi xe &rarr;
+      </a>
+      <a href="{{ url_for('utilities.bills') }}" class="fw-semibold text-decoration-none" style="color: var(--bm-primary);">
+        Bảng thu hộ Điện–Nước–Internet &rarr;
+      </a>
+      <a href="{{ url_for('fees.billing_periods') }}" class="fw-semibold text-decoration-none" style="color: var(--bm-primary);">
+        Lập kỳ thu phí &rarr;
+      </a>
+    </div>
   </div>
   <div class="card-body p-0">
     {% if mandatory_fees %}
@@ -96,7 +103,8 @@
         <thead>
           <tr>
             <th class="text-col ps-3">Khoản phí &amp; Mã</th>
-            <th class="num-col">Đơn giá (VNĐ/m²)</th>
+            <th class="text-col">Cách tính</th>
+            <th class="num-col">Đơn giá / Mức áp dụng</th>
             <th class="center-col">Thời gian hiệu lực</th>
             <th class="text-col">Trạng thái</th>
             <th class="text-col">Mô tả</th>
@@ -110,7 +118,16 @@
               <div class="fw-semibold text-dark">{{ f.name }}</div>
               <code class="text-muted" style="font-size: 0.72rem;">{{ f.code }}</code>
             </td>
-            <td class="num-col fw-bold text-dark">{{ f.unit_price|vnd }}</td>
+            <td class="text-col">{{ render_status_badge(f.calc_method) }}</td>
+            <td class="num-col fw-bold text-dark">
+              {% if f.calc_method == 'PER_SQM' %}
+                {{ f.unit_price|vnd }} <span class="fw-normal text-muted">đ/m²</span>
+              {% elif f.calc_method == 'PER_VEHICLE' %}
+                {{ f.unit_price|vnd }} <span class="fw-normal text-muted">đ/xe</span>
+              {% else %}
+                <span class="fw-normal text-muted">Theo thông báo NCC</span>
+              {% endif %}
+            </td>
             <td class="center-col text-muted">{{ f.start_date|date_vn }} – {{ f.end_date|date_vn }}</td>
             <td class="text-col">
               {% if f.status == 'OPEN' and not f.is_effective_open %}
@@ -121,30 +138,9 @@
             </td>
             <td class="text-col text-muted">{{ f.description or '—' }}</td>
             <td class="center-col pe-3 text-nowrap">
-              <div class="d-inline-flex align-items-center gap-1">
-                <button type="button" class="bm-row-action-btn" data-bs-toggle="modal" data-bs-target="#modalEditFee{{ f.id }}">
-                  Cập nhật
-                </button>
-                <div class="dropdown">
-                  <button type="button" class="bm-row-more-btn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Thao tác khác cho {{ f.name }}">
-                    <i class="bi bi-three-dots-vertical"></i>
-                  </button>
-                  <ul class="dropdown-menu dropdown-menu-end shadow-sm border" style="border-radius: 10px; font-size: 0.82rem;">
-                    <li>
-                      <form method="post" action="{{ url_for('fees.delete_category', fee_id=f.id) }}"
-                            data-confirm-title="Xác nhận xóa khoản thu"
-                            data-confirm-message="Bạn có chắc chắn muốn xóa khoản thu '{{ f.name }}'?"
-                            data-confirm-btn="Xóa"
-                            data-confirm-variant="danger">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="dropdown-item py-2 text-danger">
-                          <i class="bi bi-trash me-2"></i>Xóa khoản thu
-                        </button>
-                      </form>
-                    </li>
-                  </ul>
-                </div>
-              </div>
+              <button type="button" class="bm-row-action-btn" data-bs-toggle="modal" data-bs-target="#modalEditFee{{ f.id }}">
+                Cập nhật
+              </button>
             </td>
           </tr>
           {% endfor %}
@@ -420,23 +416,30 @@
             {% endif %}
           </div>
           {% if f.fee_group == 'MANDATORY' %}
-          <div class="mb-3">
-            <label class="form-label small fw-medium">
-              Đơn giá áp dụng cho kỳ tương lai (VNĐ/m²/tháng) <span class="text-danger">*</span>
-            </label>
-            <input type="number" name="unit_price"
-                   value="{{ edata.get('unit_price', f.unit_price) if is_this_edit else f.unit_price }}"
-                   {% if f.mandatory_subtype == 'SERVICE' %}min="2500" max="16500"{% elif f.mandatory_subtype == 'MANAGEMENT' %}min="7000"{% else %}min="1"{% endif %}
-                   class="form-control form-control-sm {% if eerr.get('unit_price') %}is-invalid{% endif %}" required>
-            {% if eerr.get('unit_price') %}
-            <div class="invalid-feedback d-block"><i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ eerr.get('unit_price') }}</div>
+            {% if f.calc_method == 'UTILITY_BILL' %}
+            <div class="mb-3">
+              <label class="form-label small fw-medium">Phương thức tính phí</label>
+              <input type="text" value="Thu hộ theo thông báo từ nhà cung cấp dịch vụ (nhập theo từng căn hộ)" class="form-control form-control-sm" readonly>
+            </div>
             {% else %}
-            <div class="form-text small">
-              {% if f.mandatory_subtype == 'SERVICE' %}Khung quy định: 2.500 – 16.500 đ/m²/tháng.{% elif f.mandatory_subtype == 'MANAGEMENT' %}Mức tối thiểu: 7.000 đ/m²/tháng.{% endif %}
-              Thay đổi không ảnh hưởng các kỳ đã chốt.
+            <div class="mb-3">
+              <label class="form-label small fw-medium">
+                Đơn giá áp dụng cho kỳ tương lai (VNĐ/{{ f.unit_label }}/tháng) <span class="text-danger">*</span>
+              </label>
+              <input type="number" name="unit_price"
+                     value="{{ edata.get('unit_price', f.unit_price) if is_this_edit else f.unit_price }}"
+                     {% if f.mandatory_subtype == 'SERVICE' %}min="2500" max="16500"{% elif f.mandatory_subtype == 'MANAGEMENT' %}min="7000"{% else %}min="1"{% endif %}
+                     class="form-control form-control-sm {% if eerr.get('unit_price') %}is-invalid{% endif %}" required>
+              {% if eerr.get('unit_price') %}
+              <div class="invalid-feedback d-block"><i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ eerr.get('unit_price') }}</div>
+              {% else %}
+              <div class="form-text small">
+                {% if f.mandatory_subtype == 'SERVICE' %}Khung quy định: 2.500 – 16.500 đ/m²/tháng.{% elif f.mandatory_subtype == 'MANAGEMENT' %}Mức tối thiểu: 7.000 đ/m²/tháng.{% elif f.calc_method == 'PER_VEHICLE' %}Đơn giá tính theo mỗi phương tiện đang gửi của hộ gia đình.{% endif %}
+                Thay đổi không ảnh hưởng các kỳ đã chốt.
+              </div>
+              {% endif %}
             </div>
             {% endif %}
-          </div>
           {% else %}
           <div class="mb-3">
             <label class="form-label small fw-medium">Mức gợi ý tham khảo (VNĐ)</label>
