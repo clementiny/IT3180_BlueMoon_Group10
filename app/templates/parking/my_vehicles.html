@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "macros.html" import render_kpi_card, render_empty_state %}
+
+{% block title %}Phương tiện của hộ{% endblock %}
+{% block page_title %}Phương tiện gửi xe của hộ gia đình{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="Đường dẫn vị trí" class="bm-breadcrumb mb-3">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}" class="text-decoration-none">Trang tổng quan</a></li>
+    <li class="breadcrumb-item">Cổng thông tin Cư dân</li>
+    <li class="breadcrumb-item active" aria-current="page">Phương tiện gửi xe</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-4">
+    {{ render_kpi_card("Xe máy đang gửi", summary.motorbike_count ~ " xe", subtitle="Đơn giá: " ~ (summary.motorbike_rate|vnd) ~ " đ/xe/tháng", icon="bi-bicycle", tone="info") }}
+  </div>
+  <div class="col-12 col-md-4">
+    {{ render_kpi_card("Ô tô đang gửi", summary.car_count ~ " xe", subtitle="Đơn giá: " ~ (summary.car_rate|vnd) ~ " đ/xe/tháng", icon="bi-car-front-fill", tone="primary") }}
+  </div>
+  <div class="col-12 col-md-4">
+    {{ render_kpi_card("Phí gửi xe dự kiến / tháng", (summary.estimated_monthly_fee|vnd) ~ " đ", subtitle="Tính gộp vào hóa đơn hàng tháng của căn hộ " ~ (household.apartment.apartment_number if household and household.apartment else ''), icon="bi-cash-coin", tone="success") }}
+  </div>
+</div>
+
+<div class="card bm-card mb-4">
+  <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h2 class="h6 fw-bold mb-0">
+      <i class="bi bi-car-front me-2 text-primary" aria-hidden="true"></i>
+      Danh sách phương tiện đã đăng ký — Căn hộ {{ household.apartment.apartment_number if household and household.apartment else '—' }}
+    </h2>
+    <span class="small text-muted">Mã hộ: <code>{{ household.household_code if household else '' }}</code></span>
+  </div>
+  <div class="card-body p-0">
+    {% if vehicles %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead>
+          <tr>
+            <th class="center-col ps-3">STT</th>
+            <th class="text-col">Loại xe</th>
+            <th class="text-col">Biển kiểm soát</th>
+            <th class="center-col">Ngày đăng ký</th>
+            <th class="num-col">Đơn giá (VNĐ/tháng)</th>
+            <th class="text-col">Trạng thái</th>
+            <th class="text-col pe-3">Mô tả / Ghi chú</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for v in vehicles %}
+          {% set rate = summary.motorbike_rate if v.vehicle_type == 'MOTORBIKE' else summary.car_rate %}
+          <tr>
+            <td class="center-col ps-3 text-muted">{{ loop.index }}</td>
+            <td class="text-col">
+              <span class="badge rounded-pill fw-medium px-2 py-1 {{ v.vehicle_type|status_badge }}">
+                <i class="bi {{ 'bi-bicycle' if v.vehicle_type == 'MOTORBIKE' else 'bi-car-front-fill' }} me-1" aria-hidden="true"></i>{{ v.vehicle_type|status_label }}
+              </span>
+            </td>
+            <td class="text-col">
+              <div class="fw-bold text-dark"><code>{{ v.license_plate }}</code></div>
+            </td>
+            <td class="center-col text-muted">
+              <div>{{ v.registered_date|date_vn }}</div>
+              {% if v.cancelled_date %}
+              <div style="font-size: 0.74rem;">Hủy: {{ v.cancelled_date|date_vn }}</div>
+              {% endif %}
+            </td>
+            <td class="num-col fw-semibold">{{ rate|vnd }}</td>
+            <td class="text-col">
+              <span class="badge rounded-pill fw-medium px-2 py-1 {{ v.status|vehicle_status_badge }}">
+                {{ v.status|vehicle_status_label }}
+              </span>
+            </td>
+            <td class="text-col pe-3 text-muted">{{ v.notes or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      {{ render_empty_state("Hộ gia đình chưa đăng ký phương tiện gửi xe", "Khi có nhu cầu đăng ký thẻ xe máy hoặc ô tô, vui lòng liên hệ Văn phòng Ban quản trị tại Tầng 1 Sảnh A.", icon="bi-car-front") }}
+    {% endif %}
+  </div>
+</div>
+
+<div class="card bm-card bg-light">
+  <div class="card-body small text-muted">
+    <i class="bi bi-info-circle-fill text-primary me-1" aria-hidden="true"></i>
+    <strong>Quy định phí gửi xe Chung cư BlueMoon:</strong>
+    Xe máy: <strong>{{ summary.motorbike_rate|vnd }} VNĐ/xe/tháng</strong> &bull;
+    Ô tô: <strong>{{ summary.car_rate|vnd }} VNĐ/xe/tháng</strong>.
+    Mọi thay đổi đăng ký mới hoặc hủy thẻ gửi xe, Quý cư dân vui lòng liên hệ Ban quản trị để cập nhật trước ngày chốt kỳ hàng tháng.
+  </div>
+</div>
+{% endblock %}
