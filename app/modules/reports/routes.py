@@ -23,6 +23,9 @@ from app.decorators import bqt_required
 from app.models import (
     Apartment,
     BillingPeriod,
+    CALC_METHOD_PER_SQM,
+    CALC_METHOD_PER_VEHICLE,
+    CALC_METHOD_UTILITY_BILL,
     FEE_GROUP_MANDATORY,
     FEE_GROUP_VOLUNTARY,
     FeeType,
@@ -33,6 +36,7 @@ from app.models import (
     INVOICE_PENDING,
     INVOICE_UNPAID,
     Invoice,
+    InvoiceItem,
     PAYMENT_CONFIRMED,
     PAYMENT_PENDING,
     PAYMENT_VOLUNTARY,
@@ -190,10 +194,22 @@ def household_status():
 # ==============================================================================
 
 
+def _resolve_item_group(item: InvoiceItem) -> str:
+    """Phân nhóm một dòng InvoiceItem vào Vận hành / Gửi xe / Thu hộ dựa trên calc_method."""
+    cm = item.fee_type.calc_method if item.fee_type else CALC_METHOD_PER_SQM
+    if cm == CALC_METHOD_PER_VEHICLE:
+        return "PARKING"
+    if cm == CALC_METHOD_UTILITY_BILL:
+        return "UTILITY"
+    return "OPERATING"
+
+
 def _compute_mandatory_stats(from_code: str, to_code: str, fee_type_id: int | None):
     periods = (
         BillingPeriod.query.options(
-            selectinload(BillingPeriod.invoices).selectinload(Invoice.items),
+            selectinload(BillingPeriod.invoices)
+            .selectinload(Invoice.items)
+            .selectinload(InvoiceItem.fee_type),
             selectinload(BillingPeriod.invoices)
             .selectinload(Invoice.allocations)
             .selectinload(PaymentAllocation.payment),
@@ -214,6 +230,29 @@ def _compute_mandatory_stats(from_code: str, to_code: str, fee_type_id: int | No
 
     period_rows = []
     structure_totals: dict[str, int] = {}
+    group_map = {
+        "OPERATING": {
+            "key": "OPERATING",
+            "label": "Vận hành",
+            "expected": 0,
+            "collected": 0,
+            "color": "#2563eb",
+        },
+        "PARKING": {
+            "key": "PARKING",
+            "label": "Gửi xe",
+            "expected": 0,
+            "collected": 0,
+            "color": "#0ea5e9",
+        },
+        "UTILITY": {
+            "key": "UTILITY",
+            "label": "Thu hộ (Điện – Nước – Internet)",
+            "expected": 0,
+            "collected": 0,
+            "color": "#f59e0b",
+        },
+    }
     grand_expected = 0
     grand_collected = 0
     grand_debt = 0
@@ -233,10 +272,8 @@ def _compute_mandatory_stats(from_code: str, to_code: str, fee_type_id: int | No
                 matched_items = [it for it in inv.items if it.fee_type_id == fee_type_id]
                 if not matched_items:
                     continue
-                for it in matched_items:
-                    structure_totals[it.fee_name_snapshot] = structure_totals.get(it.fee_name_snapshot, 0) + int(it.amount)
-                exp_val = sum(int(it.amount) for it in matched_items)
                 alloc_paid_map = inv.allocated_paid_by_fee_type()
+                exp_val = sum(int(it.amount) for it in matched_items)
                 col_val = alloc_paid_map.get(fee_type_id, 0)
                 rem_val = max(0, exp_val - col_val)
                 st = (
@@ -245,12 +282,21 @@ def _compute_mandatory_stats(from_code: str, to_code: str, fee_type_id: int | No
                     else (INVOICE_PENDING if inv.pending_amount > 0 else (INVOICE_PARTIAL if col_val > 0 else INVOICE_UNPAID))
                 )
             else:
-                for it in inv.items:
-                    structure_totals[it.fee_name_snapshot] = structure_totals.get(it.fee_name_snapshot, 0) + int(it.amount)
+                matched_items = list(inv.items)
+                alloc_paid_map = inv.allocated_paid_by_fee_type() if matched_items else {}
                 exp_val = inv.total_amount
                 col_val = inv.paid_amount
                 rem_val = inv.remaining_debt
                 st = inv.status
+
+            seen_ft_ids: set[int] = set()
+            for it in matched_items:
+                structure_totals[it.fee_name_snapshot] = structure_totals.get(it.fee_name_snapshot, 0) + int(it.amount)
+                gkey = _resolve_item_group(it)
+                group_map[gkey]["expected"] += int(it.amount)
+                if it.fee_type_id not in seen_ft_ids:
+                    seen_ft_ids.add(it.fee_type_id)
+                    group_map[gkey]["collected"] += int(alloc_paid_map.get(it.fee_type_id, 0))
 
             hh_count += 1
             if st == INVOICE_PAID:
@@ -299,6 +345,28 @@ def _compute_mandatory_stats(from_code: str, to_code: str, fee_type_id: int | No
         })
 
     grand_rate = round((grand_collected / grand_expected * 100.0), 1) if grand_expected > 0 else 0.0
+
+    total_group_expected = sum(g["expected"] for g in group_map.values())
+    total_group_collected = sum(g["collected"] for g in group_map.values())
+    group_breakdown = []
+    for key in ("OPERATING", "PARKING", "UTILITY"):
+        g = group_map[key]
+        g_debt = max(0, g["expected"] - g["collected"])
+        share_pct = (
+            round((g["expected"] / total_group_expected * 100.0), 1)
+            if total_group_expected > 0
+            else 0.0
+        )
+        group_breakdown.append({
+            "key": g["key"],
+            "label": g["label"],
+            "expected": g["expected"],
+            "collected": g["collected"],
+            "debt": g_debt,
+            "share_pct": share_pct,
+            "color": g["color"],
+        })
+
     return {
         "rows": period_rows,
         "grand_expected": grand_expected,
@@ -306,6 +374,12 @@ def _compute_mandatory_stats(from_code: str, to_code: str, fee_type_id: int | No
         "grand_debt": grand_debt,
         "grand_rate": grand_rate,
         "structure": structure_totals,
+        "group_breakdown": group_breakdown,
+        "group_totals": {
+            "expected": total_group_expected,
+            "collected": total_group_collected,
+            "debt": max(0, total_group_expected - total_group_collected),
+        },
     }
 
 
