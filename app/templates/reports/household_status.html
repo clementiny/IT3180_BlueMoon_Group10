@@ -150,7 +150,7 @@
         <h4 class="h6 fw-semibold">1. Chi tiết phí bắt buộc kỳ {{ selected_period.display_name }}</h4>
         <ul>
           {% for it in inv.items %}
-          <li>{{ it.fee_name_snapshot }}: {{ it.area_sqm_snapshot|area }} m² × {{ it.unit_price_snapshot|vnd }} đ = <strong>{{ it.amount|vnd }} VNĐ</strong></li>
+          <li>{{ it.fee_name_snapshot }}: {{ it.formatted_formula }} = <strong>{{ it.amount|vnd }} VNĐ</strong></li>
           {% endfor %}
         </ul>
         <h4 class="h6 fw-semibold mt-3">2. Các giao dịch phí bắt buộc của kỳ</h4>
