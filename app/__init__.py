@@ -67,6 +67,8 @@ from app.utils import (
     generate_csrf_token,
     get_status_badge_class,
     get_status_label,
+    get_vehicle_status_badge_class,
+    get_vehicle_status_label,
     validate_csrf_token,
 )
 
@@ -103,6 +105,8 @@ def _register_jinja_filters(app: Flask) -> None:
     app.add_template_filter(format_period_vn, "period_vn")
     app.add_template_filter(get_status_label, "status_label")
     app.add_template_filter(get_status_badge_class, "status_badge")
+    app.add_template_filter(get_vehicle_status_label, "vehicle_status_label")
+    app.add_template_filter(get_vehicle_status_badge_class, "vehicle_status_badge")
 
 
 def _register_request_hooks(app: Flask) -> None:
@@ -594,17 +598,21 @@ def create_app(config_class=Config) -> Flask:
     _register_error_handlers(app)
     _register_core_routes(app)
 
-    # Đăng ký 05 Blueprint nghiệp vụ tương ứng 5 thành viên nhóm 10
+    # Đăng ký 07 Blueprint nghiệp vụ (05 phân hệ v1.0 + 02 phân hệ v2.0)
     from app.modules.auth.routes import auth_bp
     from app.modules.residents.routes import residents_bp
     from app.modules.fees.routes import fees_bp
     from app.modules.payments.routes import payments_bp
     from app.modules.reports.routes import reports_bp
+    from app.modules.parking.routes import parking_bp
+    from app.modules.utilities.routes import utilities_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(residents_bp)
     app.register_blueprint(fees_bp)
     app.register_blueprint(payments_bp)
     app.register_blueprint(reports_bp)
+    app.register_blueprint(parking_bp)
+    app.register_blueprint(utilities_bp)
 
     return app
