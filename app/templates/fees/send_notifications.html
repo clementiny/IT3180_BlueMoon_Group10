@@ -88,8 +88,15 @@
         </div>
 
         <div class="col-12 {% if cur_scope != 'MANUAL' %}d-none{% endif %}" id="notif-manual-wrap">
-          <label class="form-label small fw-medium">Chọn các hộ gia đình nhận thông báo <span class="text-danger">*</span></label>
-          <div class="p-2 border rounded bg-light d-flex flex-wrap gap-3 small {% if fe.get('household_ids') %}border-danger{% endif %}">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label class="form-label small fw-medium mb-0">Chọn các hộ gia đình nhận thông báo <span class="text-danger">*</span></label>
+            <div class="d-flex gap-1">
+              <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" onclick="setManualHhChecks(true)">Chọn tất cả</button>
+              <span class="text-muted small">·</span>
+              <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-secondary" onclick="setManualHhChecks(false)">Bỏ chọn</button>
+            </div>
+          </div>
+          <div class="p-2 border rounded bg-light d-flex flex-wrap gap-3 small {% if fe.get('household_ids') %}border-danger{% endif %}" style="max-height: 160px; overflow-y: auto;">
             {% for hh in active_households %}
             <div class="form-check mb-0">
               <input class="form-check-input" type="checkbox" name="household_ids" value="{{ hh.id }}" id="nhh{{ hh.id }}"
@@ -188,10 +195,17 @@
           <li class="page-item {% if page <= 1 %}disabled{% endif %}">
             <a class="page-link" href="{{ url_for('fees.send_notifications', page=page-1, notif_type=filter_type or None, q=filter_q or None) }}">Trước</a>
           </li>
+          {% set ns = namespace(prev_shown=0) %}
           {% for pno in range(1, total_pages + 1) %}
-          <li class="page-item {% if pno == page %}active{% endif %}">
-            <a class="page-link" href="{{ url_for('fees.send_notifications', page=pno, notif_type=filter_type or None, q=filter_q or None) }}">{{ pno }}</a>
-          </li>
+            {% if pno == 1 or pno == total_pages or (pno >= page - 2 and pno <= page + 2) %}
+              {% if ns.prev_shown and pno - ns.prev_shown > 1 %}
+              <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+              {% endif %}
+              <li class="page-item {% if pno == page %}active{% endif %}">
+                <a class="page-link" href="{{ url_for('fees.send_notifications', page=pno, notif_type=filter_type or None, q=filter_q or None) }}">{{ pno }}</a>
+              </li>
+              {% set ns.prev_shown = pno %}
+            {% endif %}
           {% endfor %}
           <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
             <a class="page-link" href="{{ url_for('fees.send_notifications', page=page+1, notif_type=filter_type or None, q=filter_q or None) }}">Sau</a>
@@ -237,6 +251,11 @@ function toggleNotifSource() {
 function toggleManualScope() {
   const isMan = document.getElementById("notif-scope").value === "MANUAL";
   document.getElementById("notif-manual-wrap").classList.toggle("d-none", !isMan);
+}
+function setManualHhChecks(checked) {
+  document.querySelectorAll('#notif-manual-wrap input[type="checkbox"]').forEach(function (el) {
+    el.checked = checked;
+  });
 }
 document.addEventListener("DOMContentLoaded", function () {
   const form = document.getElementById("formSendNotif");

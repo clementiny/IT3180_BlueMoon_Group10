@@ -82,7 +82,6 @@
     <a href="{{ url_for('fees.billing_periods') }}" class="fw-semibold text-decoration-none">Lập kỳ phí bắt buộc</a>
     để tính phí theo m² và phát hành xuống từng căn hộ.
     (2) <em>Đợt Đóng góp tự nguyện</em> khi tạo mới sẽ mở ngay trên Cổng Cư dân và tự động gửi thông báo tới các hộ.
-    Các loại phí bắt buộc theo tháng khác (tiền điện, tiền gửi xe...) sẽ được tích hợp tự động ở phiên bản v2.
   </div>
 </div>
 
@@ -92,9 +91,6 @@
     <h3 class="h6 fw-bold mb-0 text-primary">
       <i class="bi bi-shield-check me-2" aria-hidden="true"></i>Nhóm Phí bắt buộc định kỳ (VNĐ/m²/tháng)
     </h3>
-    <a href="{{ url_for('fees.billing_periods') }}" class="btn btn-outline-primary btn-sm">
-      <i class="bi bi-calculator me-1" aria-hidden="true"></i>Lập kỳ thu phí
-    </a>
   </div>
   <div class="card-body p-0">
     {% if mandatory_fees %}
@@ -128,6 +124,7 @@
             <td class="text-col text-muted">{{ f.description or '—' }}</td>
             <td class="center-col pe-3 text-nowrap">
               <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalEditFee{{ f.id }}">Cập nhật</button>
+              {% if f.mandatory_subtype not in ('SERVICE', 'MANAGEMENT') %}
               <form method="post" action="{{ url_for('fees.delete_category', fee_id=f.id) }}" class="d-inline"
                     data-confirm-title="Xác nhận xóa khoản thu"
                     data-confirm-message="Bạn có chắc chắn muốn xóa khoản thu '{{ f.name }}'?"
@@ -136,6 +133,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
               </form>
+              {% endif %}
             </td>
           </tr>
           {% endfor %}
@@ -154,9 +152,6 @@
     <h3 class="h6 fw-bold mb-0 text-success">
       <i class="bi bi-heart me-2" aria-hidden="true"></i>Nhóm Đợt vận động Đóng góp tự nguyện
     </h3>
-    <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalAddFee">
-      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Mở đợt mới
-    </button>
   </div>
   <div class="card-body p-0">
     {% if voluntary_fees %}
@@ -325,8 +320,15 @@
               <input type="date" name="due_date" id="qv-due-date" value="{{ min_due_iso }}" min="{{ min_due_iso }}" class="form-control form-control-sm" required>
             </div>
             <div class="col-12 d-none" id="qv-manual-wrap">
-              <label class="form-label small fw-medium">Chọn hộ nhận thông báo <span class="text-danger">*</span></label>
-              <div class="p-2 border rounded bg-light d-flex flex-wrap gap-3 small">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label small fw-medium mb-0">Chọn hộ nhận thông báo <span class="text-danger">*</span></label>
+                <div class="d-flex gap-1">
+                  <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" onclick="setManualCheckboxes('#qv-manual-wrap', true)">Chọn tất cả</button>
+                  <span class="text-muted small">·</span>
+                  <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-secondary" onclick="setManualCheckboxes('#qv-manual-wrap', false)">Bỏ chọn</button>
+                </div>
+              </div>
+              <div class="p-2 border rounded bg-light d-flex flex-wrap gap-3 small" style="max-height: 160px; overflow-y: auto;">
                 {% for hh in active_households %}
                 <div class="form-check mb-0">
                   <input class="form-check-input" type="checkbox" name="household_ids" value="{{ hh.id }}" id="qvhh{{ hh.id }}">
@@ -465,6 +467,12 @@
 function toggleQvManual() {
   const isMan = document.getElementById("qv-scope").value === "MANUAL";
   document.getElementById("qv-manual-wrap").classList.toggle("d-none", !isMan);
+}
+
+function setManualCheckboxes(containerSel, checked) {
+  document.querySelectorAll(containerSel + ' input[type="checkbox"]').forEach(function (el) {
+    el.checked = checked;
+  });
 }
 
 function openQuickVolNotifFromBtn(btn) {

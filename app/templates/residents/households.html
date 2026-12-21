@@ -21,11 +21,10 @@
     <p class="text-muted small mb-0">
       Căn hộ đang trống:
       {% if vacant_apartments %}
-        {% for a in vacant_apartments %}
-          <span class="badge bg-secondary-subtle text-secondary-emphasis me-1">{{ a.apartment_number }} ({{ a.area_sqm|area }} m²)</span>
-        {% endfor %}
+        <strong class="text-dark">{{ vacant_apartments|length }} căn</strong>
+        <a href="{{ url_for('residents.households', status='VACANT') }}" class="ms-1 text-decoration-none">Xem danh sách trống</a>
       {% else %}
-        <span>Không có</span>
+        <span>0 căn</span>
       {% endif %}
     </p>
   </div>
@@ -47,7 +46,7 @@
   has_filters=(status_filter != '')
 ) %}
   <div class="col-12 col-sm-6 col-md-3">
-    <label for="filter-status" class="form-label small fw-medium mb-1">Trạng thái hộ</label>
+    <label for="filter-status" class="form-label small fw-medium mb-1">Trạng thái hộ / căn hộ</label>
     <select id="filter-status" name="status" class="form-select form-select-sm">
       <option value="">Tất cả trạng thái</option>
       <option value="ACTIVE" {% if status_filter == 'ACTIVE' %}selected{% endif %}>Đang cư trú</option>
@@ -203,7 +202,7 @@
             </div>
           </div>
 
-          <div class="form-check form-switch mt-3 p-2 ps-5 rounded bg-light border small">
+          <div class="form-check form-switch mt-3 p-2 ps-5 rounded bg-light border small" id="c-vacant-only-wrap">
             <input class="form-check-input" type="checkbox" role="switch" name="vacant_only" value="1" id="c-vacant-only" {% if cdata.get('vacant_only') == '1' %}checked{% endif %} onchange="toggleVacantOnlyMode(this.checked)">
             <label class="form-check-label fw-medium text-dark" for="c-vacant-only">
               Chỉ thêm căn hộ trống (chưa có hộ gia đình ở — sẽ cập nhật thông tin hộ sau)
@@ -597,6 +596,10 @@ function resetCreateHouseholdModal() {
   }
   const chk = document.getElementById("c-vacant-only");
   if (chk) chk.checked = false;
+  const vacWrap = document.getElementById("c-vacant-only-wrap");
+  if (vacWrap) vacWrap.classList.remove("d-none");
+  const aptNum = document.getElementById("c-apt-num");
+  if (aptNum) aptNum.readOnly = false;
   toggleVacantOnlyMode(false);
 }
 function prefillVacantApt(num, floor, area, aptType) {
@@ -615,6 +618,12 @@ function prefillVacantApt(num, floor, area, aptType) {
 function openAssignHouseholdToApt(num, floor, area, aptType) {
   resetCreateHouseholdModal();
   prefillVacantApt(num, floor, area, aptType);
+  const vacWrap = document.getElementById("c-vacant-only-wrap");
+  if (vacWrap) vacWrap.classList.add("d-none");
+  const quickbar = document.getElementById("c-vacant-quickbar");
+  if (quickbar) quickbar.classList.add("d-none");
+  const aptNum = document.getElementById("c-apt-num");
+  if (aptNum) aptNum.readOnly = true;
   const titleEl = document.getElementById("c-modal-title");
   if (titleEl) titleEl.textContent = "Thêm hộ gia đình vào Căn hộ " + num;
 }

@@ -223,6 +223,7 @@ def obligations():
         total_avail=total_avail,
         period_q=period_q,
         status_q=status_q,
+        today=today_vn(),
     )
 
 

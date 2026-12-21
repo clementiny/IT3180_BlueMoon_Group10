@@ -219,8 +219,8 @@
             <td class="num-col">{{ row.household_count }}</td>
             <td class="num-col fw-semibold">{{ row.expected|vnd }}</td>
             <td class="num-col">
-              <div class="text-success fw-semibold">{{ row.collected|vnd }}</div>
-              <div class="{% if row.remaining > 0 %}text-danger{% else %}text-muted{% endif %} small">{{ row.remaining|vnd }}</div>
+              <div class="text-success fw-semibold"><span class="text-muted fw-normal">Thu:</span> {{ row.collected|vnd }}</div>
+              <div class="{% if row.remaining > 0 %}text-danger{% else %}text-muted{% endif %} small"><span class="text-muted fw-normal">Nợ:</span> {{ row.remaining|vnd }}</div>
             </td>
             <td class="center-col" style="min-width: 150px;">
               <div class="d-flex justify-content-between small mb-1">
@@ -242,6 +242,7 @@
                       class="btn {% if row.is_overdue %}btn-danger{% else %}btn-outline-primary{% endif %} btn-sm js-quick-period-notif"
                       data-period-id="{{ p.id }}"
                       data-period-name="{{ p.display_name }}"
+                      data-due-date="{{ p.due_date.isoformat() }}"
                       data-has-prior-batch="{{ '1' if row.batch_count > 0 else '0' }}"
                       data-is-overdue="{{ '1' if row.is_overdue else '0' }}"
                       onclick="openQuickPeriodNotifFromBtn(this)">
@@ -297,8 +298,15 @@
               <input type="date" name="due_date" id="qp-due-date" value="{{ min_due_iso }}" min="{{ min_due_iso }}" class="form-control form-control-sm" required>
             </div>
             <div class="col-12 d-none" id="qp-manual-wrap">
-              <label class="form-label small fw-medium">Chọn các hộ gia đình nhận thông báo <span class="text-danger">*</span></label>
-              <div class="p-2 border rounded bg-light d-flex flex-wrap gap-3 small">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label small fw-medium mb-0">Chọn các hộ gia đình nhận thông báo <span class="text-danger">*</span></label>
+                <div class="d-flex gap-1">
+                  <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" onclick="setQpCheckboxes(true)">Chọn tất cả</button>
+                  <span class="text-muted small">·</span>
+                  <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-secondary" onclick="setQpCheckboxes(false)">Bỏ chọn</button>
+                </div>
+              </div>
+              <div class="p-2 border rounded bg-light d-flex flex-wrap gap-3 small" style="max-height: 160px; overflow-y: auto;">
                 {% for hh in active_households %}
                 <div class="form-check mb-0">
                   <input class="form-check-input" type="checkbox" name="household_ids" value="{{ hh.id }}" id="qphh{{ hh.id }}">
@@ -348,17 +356,29 @@ function toggleQpManual() {
   document.getElementById("qp-manual-wrap").classList.toggle("d-none", !isMan);
 }
 
+function setQpCheckboxes(checked) {
+  document.querySelectorAll('#qp-manual-wrap input[type="checkbox"]').forEach(function (el) {
+    el.checked = checked;
+  });
+}
+
 function openQuickPeriodNotifFromBtn(btn) {
   const periodId = btn.dataset.periodId || "";
   const displayName = btn.dataset.periodName || "";
+  const dueDateIso = btn.dataset.dueDate || "";
   const hasPriorBatch = btn.dataset.hasPriorBatch === "1";
   const isOverdue = btn.dataset.isOverdue === "1";
-  openQuickPeriodNotif(periodId, displayName, hasPriorBatch, isOverdue);
+  openQuickPeriodNotif(periodId, displayName, hasPriorBatch, isOverdue, dueDateIso);
 }
 
-function openQuickPeriodNotif(periodId, displayName, hasPriorBatch, isOverdue) {
+function openQuickPeriodNotif(periodId, displayName, hasPriorBatch, isOverdue, dueDateIso) {
   document.getElementById("qp-period-id").value = periodId;
   document.getElementById("qp-period-label").textContent = displayName;
+  const dueEl = document.getElementById("qp-due-date");
+  if (dueEl) {
+    const minDue = dueEl.min || "{{ min_due_iso }}";
+    dueEl.value = (dueDateIso && dueDateIso >= minDue) ? dueDateIso : minDue;
+  }
   const scopeEl = document.getElementById("qp-scope");
   scopeEl.value = hasPriorBatch ? "DEBT_ONLY" : "ALL";
   toggleQpManual();

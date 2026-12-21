@@ -120,6 +120,9 @@
         <option value="ALL" {% if filter_status == 'ALL' %}selected{% endif %}>Tất cả trạng thái</option>
       </select>
       <button type="submit" class="btn btn-primary btn-sm">Lọc</button>
+      {% if filter_period_id or filter_apt or filter_status != 'PENDING' %}
+      <a href="{{ url_for('payments.reconcile_mandatory', lookup_period_id=lookup_period_id if lookup_apt else None, lookup_apt=lookup_apt or None) }}" class="btn btn-outline-secondary btn-sm">Đặt lại</a>
+      {% endif %}
     </form>
   </div>
   <div class="card-body p-0">
