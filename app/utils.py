@@ -46,6 +46,10 @@ def to_vn_datetime(dt: datetime | None) -> datetime | None:
 from app.models import (
     CHANNEL_DIRECT,
     CHANNEL_ONLINE,
+    FEE_GROUP_MANDATORY,
+    FEE_SUBTYPE_PARKING_CAR,
+    FEE_SUBTYPE_PARKING_MOTORBIKE,
+    FeeType,
     Invoice,
     PAYMENT_CONFIRMED,
     PAYMENT_MANDATORY,
@@ -54,6 +58,13 @@ from app.models import (
     PaymentAllocation,
     STATUS_BADGE_CLASSES,
     STATUS_LABELS,
+    UtilityBill,
+    VEHICLE_ACTIVE,
+    VEHICLE_STATUS_BADGE_CLASSES,
+    VEHICLE_STATUS_LABELS,
+    VEHICLE_TYPE_CAR,
+    VEHICLE_TYPE_MOTORBIKE,
+    Vehicle,
     db,
     utc_now,
 )
@@ -64,6 +75,7 @@ RE_PHONE = re.compile(r"^0\d{9}$")
 RE_EMAIL = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
 RE_USERNAME = re.compile(r"^[A-Za-z0-9_]{4,50}$")
 RE_BANK_REF = re.compile(r"^[A-Za-z0-9\-]{4,50}$")
+RE_LICENSE_PLATE = re.compile(r"^[A-Z0-9\-\.]{6,20}$")
 
 
 # ==============================================================================
@@ -153,6 +165,22 @@ def get_status_badge_class(code: str) -> str:
     )
 
 
+def get_vehicle_status_label(code: str) -> str:
+    """Dịch trạng thái phương tiện ('ACTIVE'/'INACTIVE') sang nhãn tiếng Việt."""
+    if not code:
+        return ""
+    return VEHICLE_STATUS_LABELS.get(code, code)
+
+
+def get_vehicle_status_badge_class(code: str) -> str:
+    """Trả về class Soft Badge cho trạng thái phương tiện gửi xe."""
+    if not code:
+        return "bg-secondary-subtle text-secondary-emphasis"
+    return VEHICLE_STATUS_BADGE_CLASSES.get(
+        code, "bg-secondary-subtle text-secondary-emphasis"
+    )
+
+
 # ==============================================================================
 # KIỂM TRA HỢP LỆ DỮ LIỆU ĐẦU VÀO (VALIDATORS)
 # ==============================================================================
@@ -213,6 +241,22 @@ def validate_bank_ref_code(value: str) -> tuple[bool, str | None]:
         return (
             False,
             "Mã giao dịch ngân hàng dài 4–50 ký tự, chỉ gồm chữ cái không dấu, số và dấu '-'.",
+        )
+    return True, None
+
+
+def normalize_license_plate(value: str) -> str:
+    """Chuẩn hóa biển số xe: bỏ khoảng trắng thừa và chuyển in hoa."""
+    return "".join((value or "").strip().upper().split())
+
+
+def validate_license_plate(value: str) -> tuple[bool, str | None]:
+    """Kiểm tra biển số xe 6–20 ký tự gồm chữ in hoa, số, dấu '-' hoặc '.'."""
+    v = normalize_license_plate(value)
+    if not RE_LICENSE_PLATE.match(v):
+        return (
+            False,
+            "Biển số xe dài 6–20 ký tự, chỉ gồm chữ cái, chữ số, dấu '-' và '.' (VD: 29B1-567.89).",
         )
     return True, None
 
@@ -614,3 +658,67 @@ def create_styled_workbook(
     wb.save(output)
     output.seek(0)
     return output
+
+
+# ==============================================================================
+# HELPER DÙNG CHUNG v2.0: PHƯƠNG TIỆN GỬI XE & THU HỘ ĐIỆN - NƯỚC - INTERNET
+# ==============================================================================
+
+
+def get_parking_unit_prices() -> dict[str, int]:
+    """Đọc đơn giá gửi xe hàng tháng hiện hành từ danh mục `fee_types` (SSOT).
+
+    Trả về 0 nếu khoản phí gửi xe tương ứng đang CLOSED hoặc đã hết hạn hiệu lực
+    để dự phí trên UC23/UC24 khớp tuyệt đối với động cơ tính kỳ UC26.
+    """
+    rates = {
+        VEHICLE_TYPE_MOTORBIKE: 0,
+        VEHICLE_TYPE_CAR: 0,
+    }
+    parking_fees = FeeType.query.filter(
+        FeeType.fee_group == FEE_GROUP_MANDATORY,
+        FeeType.mandatory_subtype.in_(
+            [FEE_SUBTYPE_PARKING_MOTORBIKE, FEE_SUBTYPE_PARKING_CAR]
+        ),
+    ).all()
+    for ft in parking_fees:
+        if ft.is_effective_open and ft.unit_price and int(ft.unit_price) > 0:
+            if ft.mandatory_subtype == FEE_SUBTYPE_PARKING_MOTORBIKE:
+                rates[VEHICLE_TYPE_MOTORBIKE] = int(ft.unit_price)
+            elif ft.mandatory_subtype == FEE_SUBTYPE_PARKING_CAR:
+                rates[VEHICLE_TYPE_CAR] = int(ft.unit_price)
+    return rates
+
+
+def get_household_parking_summary(household_id: int) -> dict:
+    """Tổng hợp số lượng xe đang gửi và phí gửi xe dự kiến hàng tháng của một hộ gia đình."""
+    rates = get_parking_unit_prices()
+    active_vehicles = (
+        Vehicle.query.filter_by(household_id=int(household_id), status=VEHICLE_ACTIVE)
+        .order_by(Vehicle.vehicle_type.asc(), Vehicle.id.asc())
+        .all()
+    )
+    motorbikes = [v for v in active_vehicles if v.vehicle_type == VEHICLE_TYPE_MOTORBIKE]
+    cars = [v for v in active_vehicles if v.vehicle_type == VEHICLE_TYPE_CAR]
+    mb_cnt = len(motorbikes)
+    car_cnt = len(cars)
+    mb_rate = rates[VEHICLE_TYPE_MOTORBIKE]
+    car_rate = rates[VEHICLE_TYPE_CAR]
+    return {
+        "motorbikes": motorbikes,
+        "cars": cars,
+        "motorbike_count": mb_cnt,
+        "car_count": car_cnt,
+        "motorbike_rate": mb_rate,
+        "car_rate": car_rate,
+        "estimated_monthly_fee": mb_cnt * mb_rate + car_cnt * car_rate,
+    }
+
+
+def get_period_utility_map(period_code: str) -> dict[int, dict[str, UtilityBill]]:
+    """Trả về bản đồ {household_id: {utility_type: UtilityBill}} của một kỳ YYYY-MM."""
+    bills = UtilityBill.query.filter_by(period_code=period_code).all()
+    result: dict[int, dict[str, UtilityBill]] = {}
+    for bill in bills:
+        result.setdefault(bill.household_id, {})[bill.utility_type] = bill
+    return result

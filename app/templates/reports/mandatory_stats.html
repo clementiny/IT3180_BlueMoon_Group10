@@ -16,17 +16,14 @@
 
 {% block content %}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 no-print">
-  <div>
-    <h2 class="h5 fw-bold mb-1">Báo cáo Thống kê Tình hình Thu phí Bắt buộc</h2>
-    <p class="text-muted small mb-0">Số liệu thực thu chỉ tính các giao dịch đã được Ban quản trị đối soát xác nhận</p>
-  </div>
+  <span class="text-muted small">Số liệu thực thu chỉ tính các giao dịch đã được BQT đối soát xác nhận</span>
   {% if stats and stats.rows %}
   <div class="d-flex flex-wrap gap-2">
-    <a href="{{ url_for('reports.export_mandatory_stats', from_period=from_code, to_period=to_code, fee_type_id=fee_type_id or '') }}" class="btn btn-success btn-sm">
+    <a href="{{ url_for('reports.export_mandatory_stats', from_period=from_code, to_period=to_code, fee_type_id=fee_type_id or '') }}" class="btn btn-success btn-sm rounded-pill px-3">
       <i class="bi bi-file-earmark-excel me-1"></i>Xuất Excel (.xlsx)
     </a>
-    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="BlueMoon.printReport()">
-      <i class="bi bi-printer me-1"></i>In / Lưu PDF
+    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="BlueMoon.printReport()">
+      <i class="bi bi-printer me-1"></i>In / PDF
     </button>
   </div>
   {% endif %}
@@ -37,7 +34,7 @@
     <div class="row g-2 align-items-end">
       <div class="col-6 col-md-3">
         <label class="form-label small fw-medium mb-1">Từ kỳ</label>
-        <select name="from_period" class="form-select form-select-sm">
+        <select name="from_period" class="form-select form-select-sm bm-bright-input">
           {% for p in all_periods %}
           <option value="{{ p.period_code }}" {% if from_code == p.period_code %}selected{% endif %}>{{ p.display_name }}</option>
           {% endfor %}
@@ -45,7 +42,7 @@
       </div>
       <div class="col-6 col-md-3">
         <label class="form-label small fw-medium mb-1">Đến kỳ</label>
-        <select name="to_period" class="form-select form-select-sm">
+        <select name="to_period" class="form-select form-select-sm bm-bright-input">
           {% for p in all_periods %}
           <option value="{{ p.period_code }}" {% if to_code == p.period_code %}selected{% endif %}>{{ p.display_name }}</option>
           {% endfor %}
@@ -53,7 +50,7 @@
       </div>
       <div class="col-12 col-md-4">
         <label class="form-label small fw-medium mb-1">Loại phí bắt buộc</label>
-        <select name="fee_type_id" class="form-select form-select-sm">
+        <select name="fee_type_id" class="form-select form-select-sm bm-bright-input">
           <option value="">Tất cả loại phí</option>
           {% for f in mandatory_fees %}
           <option value="{{ f.id }}" {% if fee_type_id == f.id %}selected{% endif %}>{{ f.name }}</option>
@@ -71,6 +68,33 @@
 {% if error_msg %}
 <div class="alert alert-warning small">{{ error_msg }}</div>
 {% elif stats and stats.rows %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3">
+    <div class="bm-kpi-minimal">
+      <div class="bm-kpi-minimal-label">Tổng phải thu</div>
+      <div class="bm-kpi-minimal-value">{{ stats.grand_expected|vnd }} đ</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="bm-kpi-minimal">
+      <div class="bm-kpi-minimal-label">Tổng đã thu</div>
+      <div class="bm-kpi-minimal-value" style="color: #15803D;">{{ stats.grand_collected|vnd }} đ</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="bm-kpi-minimal">
+      <div class="bm-kpi-minimal-label">Tổng còn nợ</div>
+      <div class="bm-kpi-minimal-value" style="color: {% if stats.grand_debt > 0 %}#BE123C{% else %}#15803D{% endif %};">{{ stats.grand_debt|vnd }} đ</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="bm-kpi-minimal">
+      <div class="bm-kpi-minimal-label">Tỷ lệ hoàn thành</div>
+      <div class="bm-kpi-minimal-value" style="color: var(--bm-primary);">{{ stats.grand_rate|pct }}</div>
+    </div>
+  </div>
+</div>
+
 <div class="card bm-card mb-4">
   <div class="card-body p-0">
     <div class="table-responsive">
@@ -93,18 +117,18 @@
         <tbody>
           {% for r in stats.rows %}
           <tr>
-            <td class="center-col ps-3 fw-bold">{{ r.period.display_name }}</td>
+            <td class="center-col ps-3 fw-bold text-dark">{{ r.period.display_name }}</td>
             <td class="num-col">{{ r.hh_count }}</td>
-            <td class="num-col text-success">{{ r.paid_cnt }}</td>
-            <td class="num-col text-info">{{ r.pending_cnt }}</td>
-            <td class="num-col text-warning">{{ r.partial_cnt }}</td>
-            <td class="num-col text-danger">{{ r.unpaid_cnt }}</td>
+            <td class="num-col" style="color: #15803D;">{{ r.paid_cnt }}</td>
+            <td class="num-col" style="color: var(--bm-primary);">{{ r.pending_cnt }}</td>
+            <td class="num-col text-muted">{{ r.partial_cnt }}</td>
+            <td class="num-col" style="color: #BE123C;">{{ r.unpaid_cnt }}</td>
             <td class="num-col">{{ r.expected|vnd }}</td>
-            <td class="num-col text-success fw-semibold">{{ r.collected|vnd }}</td>
-            <td class="num-col text-danger fw-semibold">{{ r.debt|vnd }}</td>
-            <td class="num-col fw-bold">{{ r.rate|pct }}</td>
+            <td class="num-col fw-semibold" style="color: #15803D;">{{ r.collected|vnd }}</td>
+            <td class="num-col fw-semibold" style="color: {% if r.debt > 0 %}#BE123C{% else %}#6B7280{% endif %};">{{ r.debt|vnd }}</td>
+            <td class="num-col fw-bold text-dark">{{ r.rate|pct }}</td>
             <td class="center-col pe-3 no-print">
-              <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalDebtors{{ r.period.id }}">
+              <button type="button" class="bm-row-action-btn" data-bs-toggle="modal" data-bs-target="#modalDebtors{{ r.period.id }}">
                 Xem ({{ r.debtors|length }})
               </button>
             </td>
@@ -114,10 +138,52 @@
             <td class="center-col ps-3">TỔNG CỘNG</td>
             <td colspan="5"></td>
             <td class="num-col">{{ stats.grand_expected|vnd }}</td>
-            <td class="num-col text-success">{{ stats.grand_collected|vnd }}</td>
-            <td class="num-col text-danger">{{ stats.grand_debt|vnd }}</td>
+            <td class="num-col" style="color: #15803D;">{{ stats.grand_collected|vnd }}</td>
+            <td class="num-col" style="color: #BE123C;">{{ stats.grand_debt|vnd }}</td>
             <td class="num-col">{{ stats.grand_rate|pct }}</td>
             <td class="no-print"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card bm-card mb-4">
+  <div class="card-header bg-transparent border-bottom py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h3 class="h6 fw-bold mb-0">Tổng hợp cơ cấu phí theo 3 nhóm (Vận hành / Gửi xe / Thu hộ)</h3>
+    <span class="small text-muted">Số liệu snapshot theo kỳ đã lọc</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead>
+          <tr>
+            <th class="text-col ps-3">Nhóm khoản phí</th>
+            <th class="num-col">Phải thu (VNĐ)</th>
+            <th class="num-col">Đã thu (VNĐ)</th>
+            <th class="num-col">Còn nợ (VNĐ)</th>
+            <th class="num-col pe-3">Tỷ trọng (%)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for g in stats.group_breakdown %}
+          <tr>
+            <td class="text-col ps-3 fw-semibold">
+              <span class="d-inline-block rounded-circle me-2" style="width: 10px; height: 10px; background-color: {{ g.color }};"></span>{{ g.label }}
+            </td>
+            <td class="num-col">{{ g.expected|vnd }}</td>
+            <td class="num-col fw-semibold" style="color: #15803D;">{{ g.collected|vnd }}</td>
+            <td class="num-col fw-semibold" style="color: {% if g.debt > 0 %}#BE123C{% else %}#6B7280{% endif %};">{{ g.debt|vnd }}</td>
+            <td class="num-col pe-3 fw-bold">{{ g.share_pct|pct }}</td>
+          </tr>
+          {% endfor %}
+          <tr class="table-light fw-bold">
+            <td class="text-col ps-3">TỔNG CỘNG</td>
+            <td class="num-col">{{ stats.group_totals.expected|vnd }}</td>
+            <td class="num-col" style="color: #15803D;">{{ stats.group_totals.collected|vnd }}</td>
+            <td class="num-col" style="color: #BE123C;">{{ stats.group_totals.debt|vnd }}</td>
+            <td class="num-col pe-3">{{ (100.0 if stats.group_totals.expected > 0 else 0.0)|pct }}</td>
           </tr>
         </tbody>
       </table>
@@ -128,7 +194,7 @@
 <div class="row g-3">
   <div class="col-12 col-lg-8">
     <div class="card bm-card h-100">
-      <div class="card-header bg-white border-bottom py-3">
+      <div class="card-header bg-transparent border-bottom py-2 px-3">
         <h3 class="h6 fw-bold mb-0">Biểu đồ so sánh Tổng phải thu &amp; Tổng đã thu theo kỳ</h3>
       </div>
       <div class="card-body">
@@ -138,11 +204,15 @@
   </div>
   <div class="col-12 col-lg-4">
     <div class="card bm-card h-100">
-      <div class="card-header bg-white border-bottom py-3">
-        <h3 class="h6 fw-bold mb-0">Cơ cấu theo loại phí bắt buộc</h3>
+      <div class="card-header bg-transparent border-bottom py-2 px-3">
+        <h3 class="h6 fw-bold mb-0">Cơ cấu 3 nhóm phí bắt buộc</h3>
       </div>
-      <div class="card-body">
+      <div class="card-body d-flex align-items-center justify-content-center">
+        {% if stats.group_totals.expected > 0 %}
         <canvas id="mandatoryDoughnutChart" height="190"></canvas>
+        {% else %}
+        <p class="text-muted small mb-0 text-center">Chưa phát sinh số tiền phải thu trong khoảng kỳ đang chọn.</p>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -190,6 +260,12 @@
   </div>
 </div>
 {% endfor %}
+{% else %}
+  <div class="card bm-card">
+    <div class="card-body p-0">
+      {{ render_empty_state("Không có dữ liệu thống kê phù hợp", "Chưa có hóa đơn thuộc loại phí hoặc khoảng kỳ đang chọn.", icon="bi-bar-chart") }}
+    </div>
+  </div>
 {% endif %}
 {% endblock %}
 
@@ -209,23 +285,24 @@
       data: {
         labels: labels,
         datasets: [
-          { label: "Tổng phải thu (VNĐ)", data: expectedData, backgroundColor: "#94a3b8", borderRadius: 6 },
-          { label: "Tổng đã thu (VNĐ)", data: collectedData, backgroundColor: "#10b981", borderRadius: 6 }
+          { label: "Tổng phải thu (VNĐ)", data: expectedData, backgroundColor: "#cbd5e1", borderRadius: 6 },
+          { label: "Tổng đã thu (VNĐ)", data: collectedData, backgroundColor: "#4f5de8", borderRadius: 6 }
         ]
       },
       options: { responsive: true, scales: { y: { beginAtZero: true } } }
     });
   }
 
-  const structLabels = {{ stats.structure.keys() | list | tojson }};
-  const structValues = {{ stats.structure.values() | list | tojson }};
+  const structLabels = {{ stats.group_breakdown | map(attribute='label') | list | tojson }};
+  const structValues = {{ stats.group_breakdown | map(attribute='expected') | list | tojson }};
+  const structColors = {{ stats.group_breakdown | map(attribute='color') | list | tojson }};
   const doughCtx = document.getElementById("mandatoryDoughnutChart");
-  if (doughCtx && structLabels.length) {
+  if (doughCtx && structValues.some(v => v > 0)) {
     new Chart(doughCtx, {
       type: "doughnut",
       data: {
         labels: structLabels,
-        datasets: [{ data: structValues, backgroundColor: ["#2563eb", "#0ea5e9", "#6366f1", "#14b8a6"] }]
+        datasets: [{ data: structValues, backgroundColor: structColors }]
       },
       options: { responsive: true, plugins: { legend: { position: "bottom" } } }
     });

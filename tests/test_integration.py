@@ -1306,6 +1306,290 @@ class BlueMoonGroup10IntegrationTest(unittest.TestCase):
         notif_html = self.client.get("/payments/notifications").get_data(as_text=True)
         self.assertIn("Thông báo nhắc nộp phí quá hạn kỳ 11/2026", notif_html)
 
+    def test_09_account_split_and_header_navigation(self):
+        """Kiểm thử tách trang Tài khoản cá nhân & Đổi mật khẩu và điều hướng Header mới."""
+        # 1. Chưa đăng nhập truy cập /auth/profile và /auth/change-password phải chuyển hướng đăng nhập
+        self.assertEqual(self.client.get("/auth/profile").status_code, 302)
+        self.assertEqual(self.client.get("/auth/change-password").status_code, 302)
+
+        # 2. Đăng nhập BQT và kiểm tra Header trên Dashboard
+        self._login("bqt_admin")
+        dash_res = self.client.get("/dashboard")
+        self.assertEqual(dash_res.status_code, 200)
+        dash_html = dash_res.get_data(as_text=True)
+
+        # Logo BlueMoon trỏ về trang chủ giới thiệu ("/")
+        self.assertIn('<a href="/" class="bm-brand-link"', dash_html)
+        # Menu Tổng quan vẫn trỏ về Dashboard ("/dashboard")
+        self.assertIn('href="/dashboard"', dash_html)
+        self.assertIn("<span>Tổng quan</span>", dash_html)
+        # Nút "Trang chủ" trên thanh Header và mục "Trang giới thiệu BlueMoon" trong dropdown đã bị xóa hoàn toàn
+        self.assertNotIn("<span>Trang chủ</span>", dash_html)
+        self.assertNotIn("Trang giới thiệu BlueMoon", dash_html)
+
+        # Trang chủ giới thiệu ("/") vẫn hoạt động và logo hiển thị "BlueMoon" (không phải "CHUNG CƯ BLUEMOON")
+        landing_res = self.client.get("/")
+        self.assertEqual(landing_res.status_code, 200)
+        landing_html = landing_res.get_data(as_text=True)
+        self.assertIn('<div class="bm-brand-wordmark">BlueMoon</div>', landing_html)
+        self.assertNotIn("CHUNG CƯ BLUEMOON", landing_html)
+
+        # 3. Trang Tài khoản cá nhân (/auth/profile) chỉ hiển thị thông tin hồ sơ, không có tab/nút/form đổi mật khẩu
+        prof_res = self.client.get("/auth/profile")
+        self.assertEqual(prof_res.status_code, 200)
+        prof_html = prof_res.get_data(as_text=True)
+        self._assert_no_uc_labels(prof_html, "/auth/profile")
+        prof_main = re.search(r"<main\b.*?</main>", prof_html, re.S).group(0)
+        self.assertIn("Thông tin hồ sơ cá nhân", prof_main)
+        self.assertIn('name="username_ro"', prof_main)
+        self.assertIn('name="role_ro"', prof_main)
+        self.assertIn('name="full_name"', prof_main)
+        self.assertIn('name="phone"', prof_main)
+        self.assertIn('name="email"', prof_main)
+        self.assertNotIn('name="current_password"', prof_main)
+        self.assertNotIn('name="new_password"', prof_main)
+        self.assertNotIn('name="confirm_new_password"', prof_main)
+        self.assertNotIn("/auth/change-password", prof_main)
+        self.assertNotIn("Đổi mật khẩu", prof_main)
+        self.assertNotIn("bm-account-nav", prof_main)
+
+        # 4. Trang Đổi mật khẩu (/auth/change-password) chỉ hiển thị form đổi mật khẩu, không có tab/nút/form hồ sơ
+        pw_res = self.client.get("/auth/change-password")
+        self.assertEqual(pw_res.status_code, 200)
+        pw_html = pw_res.get_data(as_text=True)
+        self._assert_no_uc_labels(pw_html, "/auth/change-password")
+        pw_main = re.search(r"<main\b.*?</main>", pw_html, re.S).group(0)
+        self.assertIn('name="current_password"', pw_main)
+        self.assertIn('name="new_password"', pw_main)
+        self.assertIn('name="confirm_new_password"', pw_main)
+        self.assertIn("Cập nhật mật khẩu", pw_main)
+        self.assertNotIn('name="username_ro"', pw_main)
+        self.assertNotIn('name="role_ro"', pw_main)
+        self.assertNotIn('name="full_name"', pw_main)
+        self.assertNotIn('name="phone"', pw_main)
+        self.assertNotIn('name="email"', pw_main)
+        self.assertNotIn("/auth/profile", pw_main)
+        self.assertNotIn("Tài khoản cá nhân", pw_main)
+        self.assertNotIn("bm-account-nav", pw_main)
+        # Breadcrumb phản ánh đúng: Trang tổng quan -> Đổi mật khẩu
+        self.assertIn('<li class="breadcrumb-item active" aria-current="page">Đổi mật khẩu</li>', pw_main)
+
+        # 5. Kiểm tra validation trên trang /auth/change-password (sai mật khẩu hiện tại, mật khẩu yếu, không khớp)
+        token = self._get_csrf("/auth/change-password")
+        bad_pw_res = self.client.post(
+            "/auth/change-password",
+            data={
+                "csrf_token": token,
+                "current_password": "WrongPassword1",
+                "new_password": "123",
+                "confirm_new_password": "456",
+            },
+        )
+        self.assertEqual(bad_pw_res.status_code, 200)
+        bad_pw_html = bad_pw_res.get_data(as_text=True)
+        self.assertIn("Mật khẩu hiện tại không đúng.", bad_pw_html)
+        self.assertIn("Xác nhận mật khẩu mới không trùng khớp.", bad_pw_html)
+        # Sau lỗi validation vẫn ở trang Đổi mật khẩu (không hiện form hồ sơ)
+        self.assertNotIn('name="username_ro"', bad_pw_html)
+
+        # 6. Đổi mật khẩu hợp lệ thành công và đăng nhập lại bằng mật khẩu mới
+        token = self._get_csrf("/auth/change-password")
+        ok_pw_res = self.client.post(
+            "/auth/change-password",
+            data={
+                "csrf_token": token,
+                "current_password": "BlueMoon@2026",
+                "new_password": "NewPassword456",
+                "confirm_new_password": "NewPassword456",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(ok_pw_res.status_code, 200)
+        self.assertIn("Đổi mật khẩu thành công.", ok_pw_res.get_data(as_text=True))
+
+        # Đăng xuất và đăng nhập lại bằng mật khẩu mới
+        token = self._get_csrf("/auth/profile")
+        self.client.post("/auth/logout", data={"csrf_token": token})
+        relogin = self._login("bqt_admin", "NewPassword456")
+        self.assertEqual(relogin.status_code, 200)
+        self.assertIn("Tổng quan", relogin.get_data(as_text=True))
+
+    def test_10_pending_kpi_sync_mandatory_and_voluntary(self):
+        """Kiểm thử đồng bộ KPI 'Đang chờ BQT xác nhận' giữa phí bắt buộc & đóng góp tự nguyện (6 kịch bản)."""
+        from app.models import (
+            CHANNEL_ONLINE,
+            METHOD_VIETQR,
+            PAYMENT_MANDATORY,
+            PAYMENT_PENDING,
+            PAYMENT_VOLUNTARY,
+            PaymentAllocation,
+            User,
+            utc_now,
+        )
+        from app.utils import today_vn
+
+        def _extract_obligations_pending_kpi(html: str) -> str:
+            m = re.search(
+                r"Đang chờ BQT xác nhận.*?<div class=\"fs-4 fw-bold text-dark lh-sm bm-tabular\">([^<]+)</div>",
+                html,
+                re.S,
+            )
+            self.assertIsNotNone(m, "Không tìm thấy KPI 'Đang chờ BQT xác nhận' trên /payments/obligations")
+            return m.group(1).strip()
+
+        def _extract_dashboard_pending_kpi(html: str) -> str:
+            m = re.search(
+                r"Chờ BQT xác nhận</div>\s*<div class=\"bm-kpi-minimal-value\"[^>]*>([^<]+)</div>",
+                html,
+                re.S,
+            )
+            self.assertIsNotNone(m, "Không tìm thấy KPI 'Chờ BQT xác nhận' trên /dashboard")
+            return m.group(1).strip()
+
+        # Chuẩn bị hộ 12A05 sạch (không còn giao dịch PENDING nào từ seed)
+        with self.app.app_context():
+            res_user = User.query.filter_by(username="cudan_12a05").first()
+            hh_id = res_user.household_id
+            user_id = res_user.id
+            Payment.query.filter_by(household_id=hh_id, status=PAYMENT_PENDING).delete()
+            fund = FeeType.query.filter_by(code="DG2026_VNN").first()
+            fund_id = fund.id
+            unpaid_inv = (
+                Invoice.query.filter_by(household_id=hh_id)
+                .order_by(Invoice.id.desc())
+                .first()
+            )
+            inv_id = unpaid_inv.id
+            db.session.commit()
+
+        # Kịch bản 1: Không có giao dịch nào chờ xác nhận -> KPI = 0 đ
+        self._login("cudan_12a05")
+        self.assertEqual(_extract_obligations_pending_kpi(self.client.get("/payments/obligations").get_data(as_text=True)), "0 đ")
+        self.assertEqual(_extract_dashboard_pending_kpi(self.client.get("/dashboard").get_data(as_text=True)), "0 đ")
+
+        # Kịch bản 2: Có 1 giao dịch đóng góp tự nguyện 150.000đ đang chờ xác nhận -> KPI = 150.000 đ
+        with self.app.app_context():
+            p_vol_1 = Payment(
+                transaction_code="TEST-VOL-KPI-001",
+                household_id=hh_id,
+                payment_type=PAYMENT_VOLUNTARY,
+                channel=CHANNEL_ONLINE,
+                fee_type_id=fund_id,
+                amount=150000,
+                payment_method=METHOD_VIETQR,
+                bank_ref_code="FTKPIVOL001",
+                transfer_time=utc_now(),
+                payment_date=today_vn(),
+                status=PAYMENT_PENDING,
+                submitted_by=user_id,
+            )
+            db.session.add(p_vol_1)
+            db.session.commit()
+            p_vol_1_id = p_vol_1.id
+
+        ob_html = self.client.get("/payments/obligations").get_data(as_text=True)
+        self.assertEqual(_extract_obligations_pending_kpi(ob_html), "150.000 đ")
+        self.assertIn("150.000", ob_html)
+        self.assertEqual(_extract_dashboard_pending_kpi(self.client.get("/dashboard").get_data(as_text=True)), "150.000 đ")
+
+        # Kịch bản 3: Thêm 1 giao dịch đóng góp tự nguyện 200.000đ chờ xác nhận -> KPI = 350.000 đ
+        with self.app.app_context():
+            p_vol_2 = Payment(
+                transaction_code="TEST-VOL-KPI-002",
+                household_id=hh_id,
+                payment_type=PAYMENT_VOLUNTARY,
+                channel=CHANNEL_ONLINE,
+                fee_type_id=fund_id,
+                amount=200000,
+                payment_method=METHOD_VIETQR,
+                bank_ref_code="FTKPIVOL002",
+                transfer_time=utc_now(),
+                payment_date=today_vn(),
+                status=PAYMENT_PENDING,
+                submitted_by=user_id,
+            )
+            db.session.add(p_vol_2)
+            db.session.commit()
+            p_vol_2_id = p_vol_2.id
+
+        self.assertEqual(_extract_obligations_pending_kpi(self.client.get("/payments/obligations").get_data(as_text=True)), "350.000 đ")
+        self.assertEqual(_extract_dashboard_pending_kpi(self.client.get("/dashboard").get_data(as_text=True)), "350.000 đ")
+
+        # Kịch bản 6: Có đồng thời phí bắt buộc (300.000đ) + đóng góp tự nguyện (350.000đ) -> KPI = 650.000 đ, không tính trùng
+        with self.app.app_context():
+            p_mand = Payment(
+                transaction_code="TEST-MAND-KPI-001",
+                household_id=hh_id,
+                payment_type=PAYMENT_MANDATORY,
+                channel=CHANNEL_ONLINE,
+                amount=300000,
+                payment_method=METHOD_VIETQR,
+                bank_ref_code="FTKPIMAND001",
+                transfer_time=utc_now(),
+                payment_date=today_vn(),
+                status=PAYMENT_PENDING,
+                submitted_by=user_id,
+            )
+            db.session.add(p_mand)
+            db.session.flush()
+            db.session.add(
+                PaymentAllocation(
+                    payment_id=p_mand.id,
+                    invoice_id=inv_id,
+                    allocated_amount=300000,
+                )
+            )
+            db.session.commit()
+            p_mand_id = p_mand.id
+
+        self.assertEqual(_extract_obligations_pending_kpi(self.client.get("/payments/obligations").get_data(as_text=True)), "650.000 đ")
+        self.assertEqual(_extract_dashboard_pending_kpi(self.client.get("/dashboard").get_data(as_text=True)), "650.000 đ")
+
+        # Kịch bản 4 & 5: BQT xác nhận p_vol_1 (150.000đ) -> giảm còn 500.000đ; BQT từ chối p_vol_2 (200.000đ) -> giảm còn 300.000đ
+        token = self._get_csrf("/dashboard")
+        self.client.post("/auth/logout", data={"csrf_token": token})
+        self._login("bqt_admin")
+
+        token = self._get_csrf("/payments/reconcile/voluntary")
+        app_res = self.client.post(
+            f"/payments/reconcile/voluntary/{p_vol_1_id}/approve",
+            data={"csrf_token": token},
+            follow_redirects=True,
+        )
+        self.assertEqual(app_res.status_code, 200)
+
+        token = self._get_csrf("/payments/reconcile/voluntary")
+        rej_res = self.client.post(
+            f"/payments/reconcile/voluntary/{p_vol_2_id}/reject",
+            data={"csrf_token": token, "rejection_reason": "Không tìm thấy giao dịch trên sao kê"},
+            follow_redirects=True,
+        )
+        self.assertEqual(rej_res.status_code, 200)
+
+        # Kiểm tra lại trên giao diện Cư dân: KPI chỉ còn 300.000 đ (giao dịch phí bắt buộc chờ duyệt)
+        token = self._get_csrf("/dashboard")
+        self.client.post("/auth/logout", data={"csrf_token": token})
+        self._login("cudan_12a05")
+        self.assertEqual(_extract_obligations_pending_kpi(self.client.get("/payments/obligations").get_data(as_text=True)), "300.000 đ")
+        self.assertEqual(_extract_dashboard_pending_kpi(self.client.get("/dashboard").get_data(as_text=True)), "300.000 đ")
+
+        # BQT xác nhận luôn giao dịch bắt buộc 300.000đ -> KPI về 0 đ
+        token = self._get_csrf("/dashboard")
+        self.client.post("/auth/logout", data={"csrf_token": token})
+        self._login("bqt_admin")
+        token = self._get_csrf("/payments/reconcile/mandatory")
+        self.client.post(
+            f"/payments/reconcile/mandatory/{p_mand_id}/approve",
+            data={"csrf_token": token},
+            follow_redirects=True,
+        )
+
+        token = self._get_csrf("/dashboard")
+        self.client.post("/auth/logout", data={"csrf_token": token})
+        self._login("cudan_12a05")
+        self.assertEqual(_extract_obligations_pending_kpi(self.client.get("/payments/obligations").get_data(as_text=True)), "0 đ")
+        self.assertEqual(_extract_dashboard_pending_kpi(self.client.get("/dashboard").get_data(as_text=True)), "0 đ")
+
 
 if __name__ == "__main__":
     unittest.main()

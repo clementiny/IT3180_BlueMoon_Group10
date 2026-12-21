@@ -24,6 +24,10 @@ from app.models import (  # noqa: E402
     APT_TYPE_STANDARD,
     Apartment,
     BillingPeriod,
+    CALC_METHOD_PER_SQM,
+    CALC_METHOD_PER_VEHICLE,
+    CALC_METHOD_UTILITY_BILL,
+    CALC_METHOD_VOLUNTARY,
     CHANGE_HOUSEHOLD_MOVE_OUT,
     CHANGE_RESIDENT_ADD,
     CHANGE_RESIDENT_MOVE_OUT,
@@ -33,8 +37,13 @@ from app.models import (  # noqa: E402
     FEE_GROUP_VOLUNTARY,
     FEE_STATUS_CLOSED,
     FEE_STATUS_OPEN,
+    FEE_SUBTYPE_ELECTRICITY,
+    FEE_SUBTYPE_INTERNET,
     FEE_SUBTYPE_MANAGEMENT,
+    FEE_SUBTYPE_PARKING_CAR,
+    FEE_SUBTYPE_PARKING_MOTORBIKE,
     FEE_SUBTYPE_SERVICE,
+    FEE_SUBTYPE_WATER,
     FeeType,
     GENDER_FEMALE,
     GENDER_MALE,
@@ -70,7 +79,16 @@ from app.models import (  # noqa: E402
     TEMP_TYPE_ABSENCE,
     TEMP_TYPE_RESIDENCE,
     TemporaryResidence,
+    UTILITY_ELECTRICITY,
+    UTILITY_INTERNET,
+    UTILITY_WATER,
     User,
+    UtilityBill,
+    VEHICLE_ACTIVE,
+    VEHICLE_INACTIVE,
+    VEHICLE_TYPE_CAR,
+    VEHICLE_TYPE_MOTORBIKE,
+    Vehicle,
     db,
 )
 
@@ -422,13 +440,14 @@ def seed_all(reset: bool = False) -> None:
     db.session.flush()
 
     # ------------------------------------------------------------------
-    # 6. DANH MỤC KHOẢN THU (UC12) — Mở đến năm 2027 phục vụ bảo vệ đồ án
+    # 6. DANH MỤC KHOẢN THU (UC12 + v2.0 Gửi xe & Thu hộ Điện-Nước-Internet)
     # ------------------------------------------------------------------
     fee_service = FeeType(
         code="PHI_DV_CC",
         name="Phí dịch vụ chung cư",
         fee_group=FEE_GROUP_MANDATORY,
         mandatory_subtype=FEE_SUBTYPE_SERVICE,
+        calc_method=CALC_METHOD_PER_SQM,
         unit_price=10000,
         start_date=date(2026, 1, 1),
         end_date=date(2027, 12, 31),
@@ -441,6 +460,7 @@ def seed_all(reset: bool = False) -> None:
         name="Phí quản lý chung cư",
         fee_group=FEE_GROUP_MANDATORY,
         mandatory_subtype=FEE_SUBTYPE_MANAGEMENT,
+        calc_method=CALC_METHOD_PER_SQM,
         unit_price=7000,
         start_date=date(2026, 1, 1),
         end_date=date(2027, 12, 31),
@@ -448,10 +468,76 @@ def seed_all(reset: bool = False) -> None:
         description="Phí quản lý vận hành tòa nhà (tối thiểu 7.000 đ/m²/tháng).",
         created_by=bqt_admin.id,
     )
+    fee_motorbike = FeeType(
+        code="PHI_XE_MAY",
+        name="Phí gửi xe máy",
+        fee_group=FEE_GROUP_MANDATORY,
+        mandatory_subtype=FEE_SUBTYPE_PARKING_MOTORBIKE,
+        calc_method=CALC_METHOD_PER_VEHICLE,
+        unit_price=70000,
+        start_date=date(2026, 1, 1),
+        end_date=date(2027, 12, 31),
+        status=FEE_STATUS_OPEN,
+        description="Phí gửi xe máy hàng tháng: 70.000 VNĐ/xe/tháng.",
+        created_by=bqt_admin.id,
+    )
+    fee_car = FeeType(
+        code="PHI_O_TO",
+        name="Phí gửi ô tô",
+        fee_group=FEE_GROUP_MANDATORY,
+        mandatory_subtype=FEE_SUBTYPE_PARKING_CAR,
+        calc_method=CALC_METHOD_PER_VEHICLE,
+        unit_price=1200000,
+        start_date=date(2026, 1, 1),
+        end_date=date(2027, 12, 31),
+        status=FEE_STATUS_OPEN,
+        description="Phí gửi ô tô hàng tháng: 1.200.000 VNĐ/xe/tháng.",
+        created_by=bqt_admin.id,
+    )
+    fee_elec = FeeType(
+        code="THU_HO_DIEN",
+        name="Tiền điện (thu hộ)",
+        fee_group=FEE_GROUP_MANDATORY,
+        mandatory_subtype=FEE_SUBTYPE_ELECTRICITY,
+        calc_method=CALC_METHOD_UTILITY_BILL,
+        unit_price=None,
+        start_date=date(2026, 1, 1),
+        end_date=date(2027, 12, 31),
+        status=FEE_STATUS_OPEN,
+        description="Khoản thu hộ tiền điện hàng tháng theo thông báo của công ty điện lực.",
+        created_by=bqt_admin.id,
+    )
+    fee_water = FeeType(
+        code="THU_HO_NUOC",
+        name="Tiền nước (thu hộ)",
+        fee_group=FEE_GROUP_MANDATORY,
+        mandatory_subtype=FEE_SUBTYPE_WATER,
+        calc_method=CALC_METHOD_UTILITY_BILL,
+        unit_price=None,
+        start_date=date(2026, 1, 1),
+        end_date=date(2027, 12, 31),
+        status=FEE_STATUS_OPEN,
+        description="Khoản thu hộ tiền nước sạch hàng tháng theo thông báo đơn vị cấp nước.",
+        created_by=bqt_admin.id,
+    )
+    fee_internet = FeeType(
+        code="THU_HO_INTERNET",
+        name="Tiền Internet (thu hộ)",
+        fee_group=FEE_GROUP_MANDATORY,
+        mandatory_subtype=FEE_SUBTYPE_INTERNET,
+        calc_method=CALC_METHOD_UTILITY_BILL,
+        unit_price=None,
+        start_date=date(2026, 1, 1),
+        end_date=date(2027, 12, 31),
+        status=FEE_STATUS_OPEN,
+        description="Khoản thu hộ cước Internet hàng tháng theo thông báo nhà cung cấp dịch vụ.",
+        created_by=bqt_admin.id,
+    )
     fund_vnn = FeeType(
         code="DG2026_VNN",
         name="Quỹ vì người nghèo năm 2026",
         fee_group=FEE_GROUP_VOLUNTARY,
+        calc_method=CALC_METHOD_VOLUNTARY,
         suggested_amount=200000,
         start_date=date(2026, 11, 1),
         end_date=date(2027, 6, 30),
@@ -463,6 +549,7 @@ def seed_all(reset: bool = False) -> None:
         code="DG2026_BD",
         name="Quỹ biển đảo quê hương 2026",
         fee_group=FEE_GROUP_VOLUNTARY,
+        calc_method=CALC_METHOD_VOLUNTARY,
         suggested_amount=100000,
         start_date=date(2026, 11, 1),
         end_date=date(2027, 6, 30),
@@ -474,6 +561,7 @@ def seed_all(reset: bool = False) -> None:
         code="DG2026_BL",
         name="Quỹ hỗ trợ đồng bào bão lũ 2026",
         fee_group=FEE_GROUP_VOLUNTARY,
+        calc_method=CALC_METHOD_VOLUNTARY,
         suggested_amount=300000,
         start_date=date(2026, 9, 1),
         end_date=date(2026, 10, 15),
@@ -481,7 +569,20 @@ def seed_all(reset: bool = False) -> None:
         description="Đợt vận động đã kết thúc và bàn giao cho Ủy ban MTTQ phường.",
         created_by=bqt_admin.id,
     )
-    db.session.add_all([fee_service, fee_mgmt, fund_vnn, fund_bd, fund_closed])
+    db.session.add_all(
+        [
+            fee_service,
+            fee_mgmt,
+            fee_motorbike,
+            fee_car,
+            fee_elec,
+            fee_water,
+            fee_internet,
+            fund_vnn,
+            fund_bd,
+            fund_closed,
+        ]
+    )
     db.session.flush()
 
     # ------------------------------------------------------------------
@@ -532,6 +633,7 @@ def seed_all(reset: bool = False) -> None:
                     invoice_id=inv.id,
                     fee_type_id=fee_service.id,
                     fee_name_snapshot=fee_service.name,
+                    quantity_snapshot=area,
                     area_sqm_snapshot=area,
                     unit_price_snapshot=fee_service.unit_price,
                     amount=amt_dv,
@@ -540,6 +642,7 @@ def seed_all(reset: bool = False) -> None:
                     invoice_id=inv.id,
                     fee_type_id=fee_mgmt.id,
                     fee_name_snapshot=fee_mgmt.name,
+                    quantity_snapshot=area,
                     area_sqm_snapshot=area,
                     unit_price_snapshot=fee_mgmt.unit_price,
                     amount=amt_ql,
@@ -917,13 +1020,89 @@ def seed_all(reset: bool = False) -> None:
         ]
     )
 
+    # ------------------------------------------------------------------
+    # 10. DỮ LIỆU MẪU v2.0: PHƯƠNG TIỆN GỬI XE & THU HỘ ĐIỆN-NƯỚC-INTERNET (KỲ 2026-12 & 2027-01)
+    # ------------------------------------------------------------------
+    vehicles_spec = [
+        ("HK012A05", VEHICLE_TYPE_MOTORBIKE, "29B1-567.89", date(2024, 3, 1), None, VEHICLE_ACTIVE, "Honda SH 150i Đen"),
+        ("HK012A05", VEHICLE_TYPE_MOTORBIKE, "29B1-567.90", date(2024, 3, 1), None, VEHICLE_ACTIVE, "Honda Vision Trắng"),
+        ("HK012A05", VEHICLE_TYPE_CAR, "30G-123.45", date(2024, 6, 15), None, VEHICLE_ACTIVE, "Mazda CX-5 Đỏ - Hầm B1"),
+        ("HK012A05", VEHICLE_TYPE_MOTORBIKE, "29B1-567.00", date(2023, 3, 1), date(2025, 8, 10), VEHICLE_INACTIVE, "Xe máy cũ đã bán — lưu lịch sử"),
+        ("HK00601", VEHICLE_TYPE_MOTORBIKE, "29D2-118.22", date(2023, 7, 1), None, VEHICLE_ACTIVE, "Yamaha Exciter Xanh"),
+        ("HK00601", VEHICLE_TYPE_MOTORBIKE, "29D2-118.23", date(2023, 7, 1), None, VEHICLE_ACTIVE, "Honda Lead Bạc"),
+        ("HK00602", VEHICLE_TYPE_MOTORBIKE, "29H1-204.55", date(2023, 9, 10), None, VEHICLE_ACTIVE, "Honda AirBlade Xám"),
+        ("HK00801", VEHICLE_TYPE_MOTORBIKE, "29E1-308.11", date(2024, 2, 1), None, VEHICLE_ACTIVE, "Vespa Primavera"),
+        ("HK012A01", VEHICLE_TYPE_MOTORBIKE, "29C1-412.01", date(2023, 4, 1), None, VEHICLE_ACTIVE, "Honda Wave Alpha"),
+        ("HK012A01", VEHICLE_TYPE_CAR, "30H-456.78", date(2023, 5, 1), None, VEHICLE_ACTIVE, "Toyota Corolla Cross - Hầm B1"),
+        ("HK01501", VEHICLE_TYPE_MOTORBIKE, "29F1-515.01", date(2024, 3, 1), None, VEHICLE_ACTIVE, "Honda Winner X"),
+        ("HK01502", VEHICLE_TYPE_MOTORBIKE, "29G1-615.02", date(2024, 1, 10), date(2026, 6, 30), VEHICLE_INACTIVE, "Hộ ngừng gửi xe tại hầm"),
+        ("HK02001", VEHICLE_TYPE_CAR, "30K-888.20", date(2024, 1, 15), None, VEHICLE_ACTIVE, "Hyundai SantaFe - Hầm B2"),
+        ("HK02001", VEHICLE_TYPE_CAR, "30E-777.20", date(2023, 1, 15), date(2024, 1, 14), VEHICLE_INACTIVE, "Đổi sang xe Hyundai SantaFe"),
+        ("HK03001", VEHICLE_TYPE_MOTORBIKE, "29P1-999.30", date(2024, 1, 1), None, VEHICLE_ACTIVE, "Honda SH 350i"),
+        ("HK03001", VEHICLE_TYPE_CAR, "30K-999.01", date(2024, 1, 1), None, VEHICLE_ACTIVE, "Mercedes-Benz E300 - Hầm B1"),
+        ("HK03001", VEHICLE_TYPE_CAR, "30K-999.02", date(2025, 2, 10), None, VEHICLE_ACTIVE, "VinFast VF8 - Hầm B1"),
+        ("HK00802", VEHICLE_TYPE_MOTORBIKE, "29B1-802.00", date(2023, 5, 1), date(2026, 9, 15), VEHICLE_INACTIVE, "Tự động hủy khi hộ chuyển đi"),
+    ]
+    for hh_code, vtype, plate, reg_d, can_d, st, note in vehicles_spec:
+        db.session.add(
+            Vehicle(
+                household_id=hh_map[hh_code].id,
+                vehicle_type=vtype,
+                license_plate=plate,
+                registered_date=reg_d,
+                cancelled_date=can_d,
+                status=st,
+                notes=note,
+            )
+        )
+
+    # Thu hộ Điện - Nước - Internet cho kỳ chưa chốt 2026-12 (đủ 9/9 hộ) & kỳ 2027-01 (nhập dở 5/9 hộ để demo cảnh báo)
+    utility_dec_spec = [
+        ("HK00601", 680000, 145000, 220000, "Thông báo tháng 12/2026"),
+        ("HK00602", 520000, 120000, 220000, "Thông báo tháng 12/2026"),
+        ("HK00801", 450000, 110000, None, "Hộ tự thanh toán Internet trực tiếp"),
+        ("HK012A01", 980000, 210000, 280000, "Thông báo tháng 12/2026"),
+        ("HK012A05", 1150000, 240000, 250000, "Thông báo tháng 12/2026"),
+        ("HK01501", 610000, 135000, 220000, "Thông báo tháng 12/2026"),
+        ("HK01502", 740000, 165000, 250000, "Thông báo tháng 12/2026"),
+        ("HK02001", 1290000, 275000, 320000, "Thông báo tháng 12/2026"),
+        ("HK03001", 1850000, 360000, 350000, "Căn hộ Penthouse tháng 12/2026"),
+    ]
+    utility_jan_spec = [
+        ("HK00801", 0, 0, 0, "Đi vắng cả tháng — xác nhận 0đ"),
+        ("HK012A01", 1020000, 215000, 280000, "Thông báo tháng 01/2027"),
+        ("HK01501", 640000, 140000, None, "Hộ tự thanh toán Internet trực tiếp"),
+        ("HK02001", 1350000, 290000, 320000, "Thông báo tháng 01/2027"),
+        ("HK03001", 1920000, 375000, 350000, "Căn hộ Penthouse tháng 01/2027"),
+    ]
+    for period_code, spec_list in (("2026-12", utility_dec_spec), ("2027-01", utility_jan_spec)):
+        for hh_code, elec_amt, water_amt, net_amt, u_note in spec_list:
+            hh_id = hh_map[hh_code].id
+            for u_type, amt in (
+                (UTILITY_ELECTRICITY, elec_amt),
+                (UTILITY_WATER, water_amt),
+                (UTILITY_INTERNET, net_amt),
+            ):
+                if amt is not None:
+                    db.session.add(
+                        UtilityBill(
+                            period_code=period_code,
+                            household_id=hh_id,
+                            utility_type=u_type,
+                            amount=amt,
+                            notes=u_note,
+                        )
+                    )
+
     db.session.commit()
-    print("[+] Nạp dữ liệu mẫu BlueMoon v1.0 thành công!")
+    print("[+] Nạp dữ liệu mẫu BlueMoon v2.0 thành công!")
     print(f"    - Căn hộ: {Apartment.query.count()}")
     print(f"    - Hộ gia đình: {Household.query.count()}")
     print(f"    - Nhân khẩu: {Resident.query.count()}")
+    print(f"    - Phương tiện gửi xe: {Vehicle.query.count()}")
     print(f"    - Tài khoản: {User.query.count()}")
     print(f"    - Khoản thu: {FeeType.query.count()}")
+    print(f"    - Bản ghi thu hộ (Điện/Nước/Internet): {UtilityBill.query.count()}")
     print(f"    - Kỳ thu phí: {BillingPeriod.query.count()} | Phiếu thu: {Invoice.query.count()}")
     print(f"    - Giao dịch: {Payment.query.count()} | Phân bổ: {PaymentAllocation.query.count()} | Thông báo: {Notification.query.count()}")
 

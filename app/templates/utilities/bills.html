@@ -1,0 +1,315 @@
+{% extends "base.html" %}
+{% from "macros.html" import render_empty_state %}
+
+{% block title %}Thu hộ Điện – Nước – Internet{% endblock %}
+{% block page_title %}Thu hộ Điện – Nước – Internet theo tháng{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="Đường dẫn vị trí" class="bm-breadcrumb mb-3">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}" class="text-decoration-none">Trang tổng quan</a></li>
+    <li class="breadcrumb-item">Khoản thu &amp; Thông báo</li>
+    <li class="breadcrumb-item active" aria-current="page">Thu hộ Điện – Nước – Internet</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 small mb-3">
+  <div>
+    <i class="bi bi-lightning-charge-fill me-1" aria-hidden="true"></i>
+    <strong>Hướng dẫn thu hộ tiện ích:</strong> Ban quản trị nhập trực tiếp hoặc Import từ tệp Excel mẫu số tiền Điện, Nước, Internet hàng tháng trước khi chốt kỳ. Sau khi chốt kỳ, số liệu tự động chuyển sang trạng thái chỉ xem.
+  </div>
+  <a href="{{ url_for('fees.billing_periods') }}" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+    <i class="bi bi-calendar2-check me-1" aria-hidden="true"></i>Sang Lập kỳ phí bắt buộc &rarr;
+  </a>
+</div>
+
+{% if is_finalized %}
+<div class="alert alert-secondary d-flex align-items-center gap-2 small mb-3">
+  <i class="bi bi-lock-fill" aria-hidden="true"></i>
+  <div><strong>Kỳ đã chốt phí — chỉ xem:</strong> Kỳ {{ period_display }} đã chốt hóa đơn bắt buộc nên toàn bộ bảng thu hộ được khóa tự động để bảo toàn số liệu quyết toán.</div>
+</div>
+{% elif missing_apartments %}
+<div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 small mb-3">
+  <div>
+    <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+    <strong>Còn {{ missing_apartments|length }}/{{ rows|length }} hộ chưa có số liệu kỳ {{ period_display }}:</strong>
+    {{ missing_apartments|join(', ') }}. Nếu chưa nhập, hệ thống sẽ mặc định tính 0đ khi lập kỳ phí.
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="bm-kpi-minimal">
+      <div class="bm-kpi-minimal-label">Tổng tiền điện kỳ {{ period_display }}</div>
+      <div class="bm-kpi-minimal-value text-warning-emphasis" id="kpiTotalElec">{{ total_elec|vnd }} <span class="fs-6 fw-normal text-muted">đ</span></div>
+      <div class="bm-kpi-minimal-sub">Thu hộ theo thông báo EVN</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="bm-kpi-minimal">
+      <div class="bm-kpi-minimal-label">Tổng tiền nước kỳ {{ period_display }}</div>
+      <div class="bm-kpi-minimal-value text-info-emphasis" id="kpiTotalWater">{{ total_water|vnd }} <span class="fs-6 fw-normal text-muted">đ</span></div>
+      <div class="bm-kpi-minimal-sub">Thu hộ theo đơn vị cấp nước</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="bm-kpi-minimal">
+      <div class="bm-kpi-minimal-label">Tổng Internet kỳ {{ period_display }}</div>
+      <div class="bm-kpi-minimal-value text-primary" id="kpiTotalNet">{{ total_net|vnd }} <span class="fs-6 fw-normal text-muted">đ</span></div>
+      <div class="bm-kpi-minimal-sub">Thu hộ theo thông báo nhà mạng</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="bm-kpi-minimal">
+      <div class="bm-kpi-minimal-label">Tổng thu hộ kỳ {{ period_display }}</div>
+      <div class="bm-kpi-minimal-value" style="color: #15803D;" id="kpiGrandTotal">{{ grand_total|vnd }} <span class="fs-6 fw-normal text-muted">đ</span></div>
+      <div class="bm-kpi-minimal-sub">Đã có số liệu: {{ entered_hh_count }}/{{ rows|length }} hộ</div>
+    </div>
+  </div>
+</div>
+
+<!-- Thanh chọn kỳ & công cụ thao tác -->
+<div class="card bm-card mb-3">
+  <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <form method="get" action="{{ url_for('utilities.bills') }}" class="d-flex flex-wrap align-items-center gap-2" data-no-loading>
+      <label for="period-select" class="small fw-semibold mb-0">Kỳ thu hộ:</label>
+      <select id="period-select" name="period" class="form-select form-select-sm bm-bright-input" style="width: 210px;" onchange="this.form.submit()">
+        {% for c in period_choices %}
+        <option value="{{ c.code }}" {% if c.code == period_code %}selected{% endif %}>
+          Kỳ {{ c.label }} ({{ 'Đã chốt kỳ' if c.is_finalized else 'Đang mở nhập' }})
+        </option>
+        {% endfor %}
+      </select>
+      {% if is_finalized %}
+      <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">
+        <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>Kỳ đã chốt phí — chỉ xem
+      </span>
+      {% else %}
+      <span class="badge rounded-pill bg-success-subtle text-success-emphasis">
+        <i class="bi bi-unlock-fill me-1" aria-hidden="true"></i>Đang mở nhập liệu
+      </span>
+      {% endif %}
+    </form>
+
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('utilities.export_template_xlsx', period=period_code) }}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Tải file Excel mẫu (.xlsx)
+      </a>
+      <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#modalImportUtilities" {% if is_finalized %}disabled{% endif %}>
+        <i class="bi bi-upload me-1" aria-hidden="true"></i>Import từ Excel
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Bảng ma trận nhập liệu theo căn hộ -->
+<form method="post" action="{{ url_for('utilities.save_bills') }}" class="track-dirty">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="period_code" value="{{ period_code }}">
+
+  <div class="card bm-card">
+    <div class="card-header bg-transparent border-bottom py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <h2 class="h6 fw-bold mb-0">Bảng kê thu hộ Điện – Nước – Internet kỳ {{ period_display }} ({{ rows|length }} hộ đang cư trú)</h2>
+        {% if not is_finalized and rows %}
+        <div class="form-check form-switch mb-0 small">
+          <input class="form-check-input" type="checkbox" role="switch" id="toggleOnlyMissing">
+          <label class="form-check-label text-muted fw-medium" for="toggleOnlyMissing">Chỉ xem hộ chưa nhập ({{ missing_apartments|length }})</label>
+        </div>
+        {% endif %}
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        {% if not is_finalized and rows %}
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" id="btnResetMatrix" title="Khôi phục các ô về dữ liệu đã lưu gần nhất">
+          <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Hoàn tác chưa lưu
+        </button>
+        {% endif %}
+        <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3" {% if is_finalized %}disabled{% endif %}>
+          <i class="bi bi-save me-1" aria-hidden="true"></i>Lưu bảng thu hộ kỳ {{ period_display }}
+        </button>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      {% if rows %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small" id="utilityMatrixTable">
+          <thead>
+            <tr>
+              <th class="center-col ps-3">STT</th>
+              <th class="text-col">Căn hộ &amp; Chủ hộ</th>
+              <th class="num-col" style="min-width: 140px;">Tiền điện (VNĐ)</th>
+              <th class="num-col" style="min-width: 140px;">Tiền nước (VNĐ)</th>
+              <th class="num-col" style="min-width: 140px;">Tiền Internet (VNĐ)</th>
+              <th class="num-col" style="min-width: 130px;">Tổng thu hộ</th>
+              <th class="text-col" style="min-width: 180px;">Ghi chú thông báo NCC</th>
+              <th class="center-col pe-3">Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in rows %}
+            {% set hh = r.household %}
+            <tr class="utility-row {% if not r.has_any and not is_finalized %}table-warning{% endif %}" data-has-any="{{ '1' if r.has_any else '0' }}">
+              <td class="center-col ps-3 text-muted">{{ loop.index }}</td>
+              <td class="text-col">
+                <div class="fw-semibold text-dark">Căn {{ hh.apartment.apartment_number }} <span class="text-muted fw-normal">({{ hh.household_code }})</span></div>
+                <div class="text-muted" style="font-size: 0.76rem;">{{ r.head.full_name if r.head else '—' }}</div>
+              </td>
+              <td class="num-col">
+                <input type="number" min="0" step="1"
+                       name="electricity_{{ hh.id }}"
+                       value="{{ r.electricity }}"
+                       class="form-control form-control-sm text-end bm-bright-input js-util-input js-util-elec"
+                       aria-label="Tiền điện căn {{ hh.apartment.apartment_number }}"
+                       {% if is_finalized %}readonly disabled{% endif %}>
+              </td>
+              <td class="num-col">
+                <input type="number" min="0" step="1"
+                       name="water_{{ hh.id }}"
+                       value="{{ r.water }}"
+                       class="form-control form-control-sm text-end bm-bright-input js-util-input js-util-water"
+                       aria-label="Tiền nước căn {{ hh.apartment.apartment_number }}"
+                       {% if is_finalized %}readonly disabled{% endif %}>
+              </td>
+              <td class="num-col">
+                <input type="number" min="0" step="1"
+                       name="internet_{{ hh.id }}"
+                       value="{{ r.internet }}"
+                       class="form-control form-control-sm text-end bm-bright-input js-util-input js-util-net"
+                       aria-label="Tiền Internet căn {{ hh.apartment.apartment_number }}"
+                       {% if is_finalized %}readonly disabled{% endif %}>
+              </td>
+              <td class="num-col fw-bold text-dark js-row-total">{{ r.total|vnd }}</td>
+              <td class="text-col">
+                <input type="text" maxlength="255"
+                       name="notes_{{ hh.id }}"
+                       value="{{ r.notes }}"
+                       class="form-control form-control-sm bm-bright-input js-util-note"
+                       placeholder="Ghi chú (nếu có)"
+                       {% if is_finalized %}readonly disabled{% endif %}>
+              </td>
+              <td class="center-col pe-3 js-row-status">
+                {% if r.has_any %}
+                <span class="badge rounded-pill bg-success-subtle text-success-emphasis">Đã nhập</span>
+                {% else %}
+                <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis">Chưa nhập</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ render_empty_state("Chưa có hộ gia đình đang cư trú", "", icon="bi-house-door") }}
+      {% endif %}
+    </div>
+  </div>
+</form>
+
+<!-- Modal Import Excel -->
+<div class="modal fade" id="modalImportUtilities" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content bm-card">
+      <div class="modal-header">
+        <h3 class="modal-title h6 fw-bold"><i class="bi bi-file-earmark-excel me-2 text-success" aria-hidden="true"></i>Import bảng thu hộ từ Excel ({{ period_display }})</h3>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <form method="post" action="{{ url_for('utilities.import_bills') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="period_code" value="{{ period_code }}">
+        <div class="modal-body">
+          <div class="small text-muted mb-3">
+            Tải tệp Excel mẫu của kỳ <strong>{{ period_display }}</strong>, điền số tiền Điện / Nước / Internet rồi tải lên tại đây. Nếu phát hiện dòng sai, toàn bộ lượt Import sẽ được hoàn tác để đảm bảo chính xác.
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-medium">Chọn tệp Excel (.xlsx) <span class="text-danger">*</span></label>
+            <input type="file" name="excel_file" accept=".xlsx" class="form-control form-control-sm" required {% if is_finalized %}disabled{% endif %}>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn btn-primary btn-sm" {% if is_finalized %}disabled{% endif %}>Tải lên &amp; Cập nhật</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const isFinalized = {{ 'true' if is_finalized else 'false' }};
+  const toggleMissing = document.getElementById("toggleOnlyMissing");
+  const btnReset = document.getElementById("btnResetMatrix");
+
+  function fmtVnd(n) {
+    return Math.max(0, Math.round(Number(n) || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  }
+
+  function applyMissingFilter() {
+    if (!toggleMissing) return;
+    const onlyMissing = toggleMissing.checked;
+    document.querySelectorAll("#utilityMatrixTable tbody tr.utility-row").forEach(function (row) {
+      const hasAny = row.getAttribute("data-has-any") === "1";
+      row.style.display = onlyMissing && hasAny ? "none" : "";
+    });
+  }
+
+  function recalcTotals() {
+    let sumElec = 0, sumWater = 0, sumNet = 0;
+    document.querySelectorAll("#utilityMatrixTable tbody tr.utility-row").forEach(function (row) {
+      const e = parseInt(row.querySelector(".js-util-elec")?.value || "0", 10) || 0;
+      const w = parseInt(row.querySelector(".js-util-water")?.value || "0", 10) || 0;
+      const n = parseInt(row.querySelector(".js-util-net")?.value || "0", 10) || 0;
+      const note = (row.querySelector(".js-util-note")?.value || "").trim();
+      const rowTotal = Math.max(0, e) + Math.max(0, w) + Math.max(0, n);
+      sumElec += Math.max(0, e);
+      sumWater += Math.max(0, w);
+      sumNet += Math.max(0, n);
+      const cell = row.querySelector(".js-row-total");
+      if (cell) cell.textContent = fmtVnd(rowTotal);
+
+      const hasDataNow = rowTotal > 0 || note.length > 0;
+      row.setAttribute("data-has-any", hasDataNow ? "1" : "0");
+      if (!isFinalized) {
+        row.classList.toggle("table-warning", !hasDataNow);
+      }
+      const statusCell = row.querySelector(".js-row-status");
+      if (statusCell) {
+        statusCell.innerHTML = hasDataNow
+          ? '<span class="badge rounded-pill bg-success-subtle text-success-emphasis">Đã nhập</span>'
+          : '<span class="badge rounded-pill bg-warning-subtle text-warning-emphasis">Chưa nhập</span>';
+      }
+    });
+    const elE = document.getElementById("kpiTotalElec");
+    const elW = document.getElementById("kpiTotalWater");
+    const elN = document.getElementById("kpiTotalNet");
+    const elG = document.getElementById("kpiGrandTotal");
+    if (elE) elE.innerHTML = fmtVnd(sumElec) + ' <span class="fs-6 fw-normal text-muted">đ</span>';
+    if (elW) elW.innerHTML = fmtVnd(sumWater) + ' <span class="fs-6 fw-normal text-muted">đ</span>';
+    if (elN) elN.innerHTML = fmtVnd(sumNet) + ' <span class="fs-6 fw-normal text-muted">đ</span>';
+    if (elG) elG.innerHTML = fmtVnd(sumElec + sumWater + sumNet) + ' <span class="fs-6 fw-normal text-muted">đ</span>';
+  }
+
+  document.querySelectorAll(".js-util-input, .js-util-note").forEach(function (inp) {
+    inp.addEventListener("input", recalcTotals);
+  });
+  if (toggleMissing) {
+    toggleMissing.addEventListener("change", applyMissingFilter);
+  }
+  if (btnReset) {
+    btnReset.addEventListener("click", function () {
+      document.querySelectorAll("#utilityMatrixTable tbody input").forEach(function (inp) {
+        inp.value = inp.defaultValue;
+      });
+      recalcTotals();
+      applyMissingFilter();
+    });
+  }
+});
+</script>
+{% endblock %}

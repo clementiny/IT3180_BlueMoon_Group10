@@ -158,8 +158,7 @@
             <thead class="table-light">
               <tr>
                 <th class="text-col">Khoản phí</th>
-                <th class="num-col">Diện tích (m²)</th>
-                <th class="num-col">Đơn giá (VNĐ/m²)</th>
+                <th class="text-col">Cơ sở tính / Diễn giải</th>
                 <th class="num-col">Thành tiền (VNĐ)</th>
               </tr>
             </thead>
@@ -167,8 +166,7 @@
               {% for it in inv.items %}
               <tr>
                 <td class="text-col">{{ it.fee_name_snapshot }}</td>
-                <td class="num-col">{{ it.area_sqm_snapshot|area }}</td>
-                <td class="num-col">{{ it.unit_price_snapshot|vnd }}</td>
+                <td class="text-col text-muted">{{ it.formatted_formula }}</td>
                 <td class="num-col fw-semibold">{{ it.amount|vnd }}</td>
               </tr>
               {% endfor %}

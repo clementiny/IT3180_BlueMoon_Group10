@@ -1,10 +1,11 @@
-"""Lược đồ cơ sở dữ liệu chuẩn hóa (Phương án A) cho Phần mềm BlueMoon v1.0.
+"""Lược đồ cơ sở dữ liệu chuẩn hóa (Phương án A) cho Phần mềm BlueMoon v2.0.
 
 Bao gồm:
-- 14 bảng chuẩn hóa đáp ứng đầy đủ 22 Use Case (UC01–UC22) trong SRS.
+- 16 bảng chuẩn hóa: kế thừa trọn vẹn 14 bảng v1.0 (UC01–UC22) và bổ sung 02 bảng mới
+  cho v2.0 (`vehicles` quản lý phương tiện gửi xe và `utility_bills` thu hộ Điện–Nước–Internet).
 - Loại bỏ triệt để cột dư thừa/suy diễn trên `apartments` và `invoices` (sử dụng SQL VIEW
   `v_invoice_summary` kết hợp `@hybrid_property` chuẩn SQLAlchemy).
-- Hệ thống CheckConstraint, Partial Unique Index, B-Tree Index và SQLite TRIGGER bảo vệ
+- Hệ thống CheckConstraint, Partial Unique Index, B-Tree Index và 12 SQLite TRIGGER bảo vệ
   toàn vẹn nghiệp vụ liên bảng ngay tại tầng cơ sở dữ liệu.
 """
 
@@ -93,7 +94,30 @@ FEE_GROUP_VOLUNTARY = "VOLUNTARY"
 
 FEE_SUBTYPE_SERVICE = "SERVICE"
 FEE_SUBTYPE_MANAGEMENT = "MANAGEMENT"
+FEE_SUBTYPE_PARKING_MOTORBIKE = "PARKING_MOTORBIKE"
+FEE_SUBTYPE_PARKING_CAR = "PARKING_CAR"
+FEE_SUBTYPE_ELECTRICITY = "ELECTRICITY"
+FEE_SUBTYPE_WATER = "WATER"
+FEE_SUBTYPE_INTERNET = "INTERNET"
 FEE_SUBTYPE_OTHER = "OTHER"
+
+# Phương pháp tính phí trên danh mục khoản thu & dòng hóa đơn (v2.0)
+CALC_METHOD_PER_SQM = "PER_SQM"
+CALC_METHOD_PER_VEHICLE = "PER_VEHICLE"
+CALC_METHOD_UTILITY_BILL = "UTILITY_BILL"
+CALC_METHOD_VOLUNTARY = "VOLUNTARY"
+
+# Phương tiện gửi xe (v2.0)
+VEHICLE_TYPE_MOTORBIKE = "MOTORBIKE"
+VEHICLE_TYPE_CAR = "CAR"
+VEHICLE_ACTIVE = "ACTIVE"
+VEHICLE_INACTIVE = "INACTIVE"
+
+# Thu hộ tiện ích Điện - Nước - Internet (v2.0)
+UTILITY_ELECTRICITY = "ELECTRICITY"
+UTILITY_WATER = "WATER"
+UTILITY_INTERNET = "INTERNET"
+UTILITY_TYPES = (UTILITY_ELECTRICITY, UTILITY_WATER, UTILITY_INTERNET)
 
 FEE_STATUS_OPEN = "OPEN"
 FEE_STATUS_CLOSED = "CLOSED"
@@ -159,7 +183,19 @@ STATUS_LABELS = {
     FEE_GROUP_VOLUNTARY: "Đóng góp tự nguyện",
     FEE_SUBTYPE_SERVICE: "Phí dịch vụ chung cư",
     FEE_SUBTYPE_MANAGEMENT: "Phí quản lý chung cư",
+    FEE_SUBTYPE_PARKING_MOTORBIKE: "Phí gửi xe máy",
+    FEE_SUBTYPE_PARKING_CAR: "Phí gửi ô tô",
+    FEE_SUBTYPE_ELECTRICITY: "Tiền điện (thu hộ)",
+    FEE_SUBTYPE_WATER: "Tiền nước (thu hộ)",
+    FEE_SUBTYPE_INTERNET: "Tiền Internet (thu hộ)",
     FEE_SUBTYPE_OTHER: "Phí bắt buộc khác",
+    CALC_METHOD_PER_SQM: "Theo diện tích (m²)",
+    CALC_METHOD_PER_VEHICLE: "Theo phương tiện (xe)",
+    CALC_METHOD_UTILITY_BILL: "Thu hộ theo thông báo NCC",
+    CALC_METHOD_VOLUNTARY: "Đóng góp tự nguyện",
+    VEHICLE_TYPE_MOTORBIKE: "Xe máy",
+    VEHICLE_TYPE_CAR: "Ô tô",
+    VEHICLE_INACTIVE: "Đã hủy gửi",
     FEE_STATUS_OPEN: "Đang mở",
     FEE_STATUS_CLOSED: "Đã đóng",
     PERIOD_STATUS_FINALIZED: "Đã chốt kỳ thu",
@@ -204,11 +240,33 @@ STATUS_BADGE_CLASSES = {
     PAYMENT_PENDING: "bg-warning-subtle text-warning-emphasis",
     PAYMENT_CONFIRMED: "bg-success-subtle text-success-emphasis",
     PAYMENT_REJECTED: "bg-danger-subtle text-danger-emphasis",
+    # Vehicles & Utilities (v2.0)
+    VEHICLE_TYPE_MOTORBIKE: "bg-info-subtle text-info-emphasis",
+    VEHICLE_TYPE_CAR: "bg-primary-subtle text-primary-emphasis",
+    VEHICLE_INACTIVE: "bg-secondary-subtle text-secondary-emphasis",
+    UTILITY_ELECTRICITY: "bg-warning-subtle text-warning-emphasis",
+    UTILITY_WATER: "bg-info-subtle text-info-emphasis",
+    UTILITY_INTERNET: "bg-primary-subtle text-primary-emphasis",
+    CALC_METHOD_PER_SQM: "bg-primary-subtle text-primary-emphasis",
+    CALC_METHOD_PER_VEHICLE: "bg-info-subtle text-info-emphasis",
+    CALC_METHOD_UTILITY_BILL: "bg-warning-subtle text-warning-emphasis",
+    CALC_METHOD_VOLUNTARY: "bg-success-subtle text-success-emphasis",
+}
+
+# Từ điển nhãn & badge riêng cho trạng thái phương tiện (tránh xung đột key 'ACTIVE' với Household)
+VEHICLE_STATUS_LABELS = {
+    VEHICLE_ACTIVE: "Đang gửi",
+    VEHICLE_INACTIVE: "Đã hủy gửi",
+}
+
+VEHICLE_STATUS_BADGE_CLASSES = {
+    VEHICLE_ACTIVE: "bg-success-subtle text-success-emphasis",
+    VEHICLE_INACTIVE: "bg-secondary-subtle text-secondary-emphasis",
 }
 
 
 # ==============================================================================
-# CÁC MODEL CƠ SỞ DỮ LIỆU (14 BẢNG CHUẨN HÓA)
+# CÁC MODEL CƠ SỞ DỮ LIỆU (16 BẢNG CHUẨN HÓA — v2.0)
 # ==============================================================================
 
 
@@ -499,6 +557,16 @@ class Household(db.Model):
     )
     invoices = db.relationship("Invoice", back_populates="household")
     payments = db.relationship("Payment", back_populates="household")
+    vehicles = db.relationship(
+        "Vehicle",
+        back_populates="household",
+        order_by="Vehicle.id.asc()",
+    )
+    utility_bills = db.relationship(
+        "UtilityBill",
+        back_populates="household",
+        order_by="UtilityBill.period_code.desc(), UtilityBill.id.asc()",
+    )
     notifications = db.relationship(
         "Notification",
         back_populates="household",
@@ -571,6 +639,29 @@ class Household(db.Model):
     def active_member_count(self) -> int:
         """Sĩ số nhân khẩu đang cư trú trong hộ."""
         return len(self.active_members)
+
+    @property
+    def active_vehicles(self):
+        """Danh sách phương tiện đang đăng ký gửi của hộ gia đình."""
+        return [v for v in self.vehicles if v.status == VEHICLE_ACTIVE]
+
+    @property
+    def active_motorbike_count(self) -> int:
+        """Số lượng xe máy đang gửi của hộ."""
+        return sum(
+            1
+            for v in self.vehicles
+            if v.status == VEHICLE_ACTIVE and v.vehicle_type == VEHICLE_TYPE_MOTORBIKE
+        )
+
+    @property
+    def active_car_count(self) -> int:
+        """Số lượng ô tô đang gửi của hộ."""
+        return sum(
+            1
+            for v in self.vehicles
+            if v.status == VEHICLE_ACTIVE and v.vehicle_type == VEHICLE_TYPE_CAR
+        )
 
     def __repr__(self) -> str:
         return f"<Household {self.household_code} ({self.status})>"
@@ -909,7 +1000,10 @@ class FeeType(db.Model):
     name = db.Column(db.String(150), nullable=False)
     fee_group = db.Column(db.String(20), nullable=False, index=True)
     mandatory_subtype = db.Column(db.String(20), nullable=True)
-    # Đơn giá VNĐ/m²/tháng cho Phí bắt buộc (NULL với đóng góp tự nguyện)
+    calc_method = db.Column(
+        db.String(20), nullable=False, default=CALC_METHOD_PER_SQM, index=True
+    )
+    # Đơn giá VNĐ/m²/tháng hoặc VNĐ/xe/tháng (NULL với thu hộ theo hóa đơn NCC & đóng góp tự nguyện)
     unit_price = db.Column(db.Integer, nullable=True)
     # Mức gợi ý tham khảo VNĐ cho Đóng góp tự nguyện
     suggested_amount = db.Column(db.Integer, nullable=True)
@@ -934,6 +1028,19 @@ class FeeType(db.Model):
         CheckConstraint(
             f"fee_group IN ('{FEE_GROUP_MANDATORY}', '{FEE_GROUP_VOLUNTARY}')",
             name="ck_fee_types_group",
+        ),
+        CheckConstraint(
+            f"calc_method IN ('{CALC_METHOD_PER_SQM}', '{CALC_METHOD_PER_VEHICLE}', "
+            f"'{CALC_METHOD_UTILITY_BILL}', '{CALC_METHOD_VOLUNTARY}')",
+            name="ck_fee_types_calc_method",
+        ),
+        CheckConstraint(
+            f"mandatory_subtype IS NULL OR mandatory_subtype IN ("
+            f"'{FEE_SUBTYPE_SERVICE}', '{FEE_SUBTYPE_MANAGEMENT}', "
+            f"'{FEE_SUBTYPE_PARKING_MOTORBIKE}', '{FEE_SUBTYPE_PARKING_CAR}', "
+            f"'{FEE_SUBTYPE_ELECTRICITY}', '{FEE_SUBTYPE_WATER}', '{FEE_SUBTYPE_INTERNET}', "
+            f"'{FEE_SUBTYPE_OTHER}')",
+            name="ck_fee_types_mandatory_subtype",
         ),
         CheckConstraint(
             f"status IN ('{FEE_STATUS_OPEN}', '{FEE_STATUS_CLOSED}')",
@@ -968,6 +1075,17 @@ class FeeType(db.Model):
     @is_effective_open.expression
     def is_effective_open(cls):
         return and_(cls.status == FEE_STATUS_OPEN, cls.end_date >= _today_vn())
+
+    @property
+    def unit_label(self) -> str:
+        """Nhãn đơn vị tính hiển thị theo phương pháp tính phí."""
+        if self.calc_method == CALC_METHOD_PER_VEHICLE:
+            return "xe"
+        if self.calc_method == CALC_METHOD_UTILITY_BILL:
+            return "thông báo NCC"
+        if self.calc_method == CALC_METHOD_VOLUNTARY:
+            return "lần"
+        return "m²"
 
     def __repr__(self) -> str:
         return f"<FeeType {self.code}: {self.name} ({self.fee_group})>"
@@ -1090,9 +1208,11 @@ class Invoice(db.Model):
 
     @hybrid_property
     def area_sqm_snapshot(self) -> Decimal:
-        """Diện tích căn hộ tại thời điểm chốt kỳ (suy diễn từ invoice_items)."""
+        """Diện tích căn hộ tại thời điểm chốt kỳ (suy diễn từ invoice_items hoặc căn hộ)."""
         if self.items:
-            return max(Decimal(str(it.area_sqm_snapshot)) for it in self.items)
+            max_area = max(Decimal(str(it.area_sqm_snapshot)) for it in self.items)
+            if max_area > 0:
+                return max_area
         if self.household and self.household.apartment:
             return Decimal(str(self.household.apartment.area_sqm))
         return Decimal("0.0")
@@ -1260,7 +1380,7 @@ class Invoice(db.Model):
 
 
 class InvoiceItem(db.Model):
-    """Chi tiết từng khoản phí trong phiếu thu kỳ (khóa cứng đơn giá tại thời điểm chốt UC13)."""
+    """Chi tiết từng khoản phí trong phiếu thu kỳ (khóa cứng đơn giá/số lượng tại thời điểm chốt UC13)."""
 
     __tablename__ = "invoice_items"
 
@@ -1277,8 +1397,14 @@ class InvoiceItem(db.Model):
         nullable=False,
     )
     fee_name_snapshot = db.Column(db.String(150), nullable=False)
-    area_sqm_snapshot = db.Column(db.Numeric(8, 2), nullable=False)
-    unit_price_snapshot = db.Column(db.Integer, nullable=False)
+    quantity_snapshot = db.Column(
+        db.Numeric(8, 2), nullable=False, default=Decimal("0.00")
+    )
+    area_sqm_snapshot = db.Column(
+        db.Numeric(8, 2), nullable=False, default=Decimal("0.00")
+    )
+    unit_price_snapshot = db.Column(db.Integer, nullable=False, default=0)
+    detail_note = db.Column(db.String(255), nullable=True)
     amount = db.Column(db.Integer, nullable=False)
 
     invoice = db.relationship("Invoice", back_populates="items")
@@ -1286,8 +1412,127 @@ class InvoiceItem(db.Model):
 
     __table_args__ = (
         db.UniqueConstraint("invoice_id", "fee_type_id", name="uq_invoice_item_fee"),
+        CheckConstraint("quantity_snapshot >= 0", name="ck_invoice_items_quantity_nonneg"),
+        CheckConstraint("unit_price_snapshot >= 0", name="ck_invoice_items_unit_price_nonneg"),
         CheckConstraint("amount >= 0", name="ck_invoice_items_amount_nonneg"),
     )
+
+    @property
+    def formatted_formula(self) -> str:
+        """Diễn giải công thức tính phí chuẩn hóa theo từng loại khoản thu (v1 + v2)."""
+        calc_method = self.fee_type.calc_method if self.fee_type else CALC_METHOD_PER_SQM
+        price_str = f"{int(self.unit_price_snapshot or 0):,}".replace(",", ".")
+        if calc_method == CALC_METHOD_PER_VEHICLE:
+            qty_int = int(Decimal(str(self.quantity_snapshot or 0)))
+            unit = (
+                "xe máy"
+                if self.fee_type and self.fee_type.mandatory_subtype == FEE_SUBTYPE_PARKING_MOTORBIKE
+                else "ô tô"
+            )
+            base = f"{qty_int} {unit} × {price_str} đ"
+            return f"{base} ({self.detail_note})" if self.detail_note else base
+        if calc_method == CALC_METHOD_UTILITY_BILL:
+            base = "Theo thông báo nhà cung cấp"
+            return f"{base} ({self.detail_note})" if self.detail_note else base
+        area_val = float(Decimal(str(self.area_sqm_snapshot or 0)))
+        area_str = f"{area_val:.1f}".replace(".", ",")
+        return f"{area_str} m² × {price_str} đ"
+
+
+class Vehicle(db.Model):
+    """Phương tiện gửi xe đăng ký theo hộ gia đình (9 cột thiết yếu — BlueMoon v2.0)."""
+
+    __tablename__ = "vehicles"
+
+    id = db.Column(db.Integer, primary_key=True)
+    household_id = db.Column(
+        db.Integer,
+        db.ForeignKey("households.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    vehicle_type = db.Column(db.String(20), nullable=False, index=True)
+    license_plate = db.Column(db.String(20), nullable=False, index=True)
+    registered_date = db.Column(db.Date, nullable=False)
+    cancelled_date = db.Column(db.Date, nullable=True)
+    status = db.Column(
+        db.String(20), nullable=False, default=VEHICLE_ACTIVE, index=True
+    )
+    notes = db.Column(db.String(255), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+
+    household = db.relationship("Household", back_populates="vehicles")
+
+    __table_args__ = (
+        CheckConstraint(
+            f"vehicle_type IN ('{VEHICLE_TYPE_MOTORBIKE}', '{VEHICLE_TYPE_CAR}')",
+            name="ck_vehicles_type",
+        ),
+        CheckConstraint(
+            f"status IN ('{VEHICLE_ACTIVE}', '{VEHICLE_INACTIVE}')",
+            name="ck_vehicles_status",
+        ),
+        CheckConstraint(
+            f"(status = '{VEHICLE_ACTIVE}' AND cancelled_date IS NULL) OR "
+            f"(status = '{VEHICLE_INACTIVE}' AND cancelled_date IS NOT NULL AND cancelled_date >= registered_date)",
+            name="ck_vehicles_cancelled_pair",
+        ),
+        Index(
+            "uq_active_vehicle_plate",
+            text("upper(license_plate)"),
+            unique=True,
+            sqlite_where=text(f"status = '{VEHICLE_ACTIVE}'"),
+        ),
+        Index("ix_vehicles_household_status_type", "household_id", "status", "vehicle_type"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<Vehicle {self.license_plate} ({self.vehicle_type}, {self.status})>"
+
+
+class UtilityBill(db.Model):
+    """Bảng ghi thu hộ tiền Điện, Nước, Internet theo thông báo nhà cung cấp (7 cột thiết yếu — BlueMoon v2.0)."""
+
+    __tablename__ = "utility_bills"
+
+    id = db.Column(db.Integer, primary_key=True)
+    period_code = db.Column(db.String(7), nullable=False, index=True)
+    household_id = db.Column(
+        db.Integer,
+        db.ForeignKey("households.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    utility_type = db.Column(db.String(20), nullable=False, index=True)
+    amount = db.Column(db.Integer, nullable=False, default=0)
+    notes = db.Column(db.String(255), nullable=True)
+    updated_at = db.Column(
+        db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    household = db.relationship("Household", back_populates="utility_bills")
+
+    __table_args__ = (
+        CheckConstraint(
+            "length(period_code) = 7 AND period_code GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]'",
+            name="ck_utility_bills_period_format",
+        ),
+        CheckConstraint(
+            f"utility_type IN ('{UTILITY_ELECTRICITY}', '{UTILITY_WATER}', '{UTILITY_INTERNET}')",
+            name="ck_utility_bills_type",
+        ),
+        CheckConstraint("amount >= 0", name="ck_utility_bills_amount_nonneg"),
+        db.UniqueConstraint(
+            "period_code",
+            "household_id",
+            "utility_type",
+            name="uq_utility_bill_period_hh_type",
+        ),
+        Index("ix_utility_bills_period_hh", "period_code", "household_id"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<UtilityBill {self.period_code} hh={self.household_id} {self.utility_type}={self.amount}>"
 
 
 class Payment(db.Model):
@@ -1697,6 +1942,96 @@ SQLITE_TRIGGERS = [
         SELECT CASE
             WHEN EXISTS (SELECT 1 FROM users WHERE resident_id = NEW.id AND is_active = 1)
             THEN RAISE(ABORT, 'Deactivate linked RESIDENT user (is_active=0) before moving resident to another household')
+        END;
+    END;
+    """,
+    # 7. v2.0: Chặn đăng ký xe ACTIVE cho hộ đã chuyển đi (INSERT)
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_vehicles_validate_insert
+    BEFORE INSERT ON vehicles
+    FOR EACH ROW
+    BEGIN
+        SELECT CASE
+            WHEN NEW.status = 'ACTIVE'
+                 AND COALESCE((SELECT status FROM households WHERE id = NEW.household_id), '') != 'ACTIVE'
+            THEN RAISE(ABORT, 'Cannot register active vehicle for a non-active household')
+        END;
+    END;
+    """,
+    # 8. v2.0: Chặn kích hoạt lại xe ACTIVE cho hộ đã chuyển đi (UPDATE)
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_vehicles_validate_update
+    BEFORE UPDATE ON vehicles
+    FOR EACH ROW
+    BEGIN
+        SELECT CASE
+            WHEN NEW.status = 'ACTIVE'
+                 AND COALESCE((SELECT status FROM households WHERE id = NEW.household_id), '') != 'ACTIVE'
+            THEN RAISE(ABORT, 'Cannot keep or activate vehicle for a non-active household')
+        END;
+    END;
+    """,
+    # 9. v2.0: Tự động hủy toàn bộ xe đang gửi khi hộ gia đình chuyển đi (MOVED_OUT)
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_households_auto_deactivate_vehicles_on_move_out
+    AFTER UPDATE OF status ON households
+    FOR EACH ROW
+    WHEN NEW.status = 'MOVED_OUT' AND OLD.status != 'MOVED_OUT'
+    BEGIN
+        UPDATE vehicles
+        SET status = 'INACTIVE',
+            cancelled_date = CASE
+                WHEN COALESCE(NEW.move_out_date, date('now')) >= registered_date
+                THEN COALESCE(NEW.move_out_date, date('now'))
+                ELSE registered_date
+            END
+        WHERE household_id = NEW.id AND status = 'ACTIVE';
+    END;
+    """,
+    # 10. v2.0: Chặn thêm thu hộ Điện-Nước-Internet cho kỳ đã chốt (FINALIZED) hoặc hộ không còn cư trú
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_utility_bills_block_finalized_insert
+    BEFORE INSERT ON utility_bills
+    FOR EACH ROW
+    BEGIN
+        SELECT CASE
+            WHEN EXISTS (
+                SELECT 1 FROM billing_periods
+                WHERE period_code = NEW.period_code AND status = 'FINALIZED'
+            )
+            THEN RAISE(ABORT, 'Cannot insert utility_bills for a finalized billing period')
+            WHEN COALESCE((SELECT status FROM households WHERE id = NEW.household_id), '') != 'ACTIVE'
+            THEN RAISE(ABORT, 'Cannot insert utility_bills for a non-active household')
+        END;
+    END;
+    """,
+    # 11. v2.0: Chặn sửa thu hộ Điện-Nước-Internet nếu kỳ cũ hoặc kỳ mới đã chốt (FINALIZED)
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_utility_bills_block_finalized_update
+    BEFORE UPDATE ON utility_bills
+    FOR EACH ROW
+    BEGIN
+        SELECT CASE
+            WHEN EXISTS (
+                SELECT 1 FROM billing_periods
+                WHERE period_code IN (OLD.period_code, NEW.period_code) AND status = 'FINALIZED'
+            )
+            THEN RAISE(ABORT, 'Cannot update utility_bills of a finalized billing period')
+        END;
+    END;
+    """,
+    # 12. v2.0: Chặn xóa thu hộ Điện-Nước-Internet của kỳ đã chốt (FINALIZED)
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_utility_bills_block_finalized_delete
+    BEFORE DELETE ON utility_bills
+    FOR EACH ROW
+    BEGIN
+        SELECT CASE
+            WHEN EXISTS (
+                SELECT 1 FROM billing_periods
+                WHERE period_code = OLD.period_code AND status = 'FINALIZED'
+            )
+            THEN RAISE(ABORT, 'Cannot delete utility_bills of a finalized billing period')
         END;
     END;
     """,

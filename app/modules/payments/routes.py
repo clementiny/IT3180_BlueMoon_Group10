@@ -185,7 +185,15 @@ def obligations():
     )
 
     total_debt = sum(inv.remaining_debt for inv in all_invoices)
-    total_pending = sum(inv.pending_amount for inv in all_invoices)
+    total_pending = int(
+        db.session.query(func.coalesce(func.sum(Payment.amount), 0))
+        .filter(
+            Payment.household_id == hh_id,
+            Payment.status == PAYMENT_PENDING,
+        )
+        .scalar()
+        or 0
+    )
     total_avail = sum(inv.available_debt for inv in all_invoices)
 
     invoices = []
@@ -814,6 +822,14 @@ def reconcile_mandatory():
     else:
         payments_list = pq.order_by(Payment.created_at.desc()).limit(60).all()
 
+    pending_row = (
+        db.session.query(func.count(Payment.id), func.coalesce(func.sum(Payment.amount), 0))
+        .filter(Payment.payment_type == PAYMENT_MANDATORY, Payment.status == PAYMENT_PENDING)
+        .first()
+    )
+    pending_queue_count = int(pending_row[0] or 0) if pending_row else 0
+    pending_queue_amount = int(pending_row[1] or 0) if pending_row else 0
+
     return render_template(
         "payments/reconcile_mandatory.html",
         periods=periods,
@@ -825,6 +841,8 @@ def reconcile_mandatory():
         filter_status=filter_status,
         filter_apt=filter_apt,
         filter_period_id=filter_period_id,
+        pending_queue_count=pending_queue_count,
+        pending_queue_amount=pending_queue_amount,
         today_iso=today_vn().isoformat(),
     )
 
@@ -1008,6 +1026,14 @@ def reconcile_voluntary():
     else:
         payments_list = pq.order_by(Payment.created_at.desc()).limit(60).all()
 
+    pending_row = (
+        db.session.query(func.count(Payment.id), func.coalesce(func.sum(Payment.amount), 0))
+        .filter(Payment.payment_type == PAYMENT_VOLUNTARY, Payment.status == PAYMENT_PENDING)
+        .first()
+    )
+    pending_queue_count = int(pending_row[0] or 0) if pending_row else 0
+    pending_queue_amount = int(pending_row[1] or 0) if pending_row else 0
+
     return render_template(
         "payments/reconcile_voluntary.html",
         all_funds=all_funds,
@@ -1016,6 +1042,8 @@ def reconcile_voluntary():
         filter_status=filter_status,
         filter_fund=filter_fund,
         filter_apt=filter_apt,
+        pending_queue_count=pending_queue_count,
+        pending_queue_amount=pending_queue_amount,
         today_iso=today_vn().isoformat(),
     )
 

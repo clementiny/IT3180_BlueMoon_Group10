@@ -129,7 +129,8 @@ def login():
                 return redirect(next_url or url_for("dashboard"))
 
     return render_template(
-        "auth/login.html",
+        "landing.html",
+        auto_open_login=True,
         errors=errors,
         username=username_val,
         next_url=next_url or "",
@@ -142,7 +143,7 @@ def logout():
     """UC04: Đăng xuất khỏi hệ thống."""
     session.clear()
     flash("Bạn đã đăng xuất khỏi hệ thống an toàn.", "info")
-    return redirect(url_for("auth.login"))
+    return redirect(url_for("index"))
 
 
 @auth_bp.route("/register", methods=["GET", "POST"])
@@ -385,10 +386,8 @@ def profile():
 
     return render_template(
         "auth/profile.html",
-        active_tab="profile",
         profile_errors=errors,
         profile_data=form_data,
-        password_errors={},
     )
 
 
@@ -428,16 +427,9 @@ def change_password():
             user.set_password(new_pw, rounds=rounds)
             db.session.commit()
             flash("Đổi mật khẩu thành công.", "success")
-            return redirect(url_for("auth.profile"))
+            return redirect(url_for("auth.change_password"))
 
     return render_template(
-        "auth/profile.html",
-        active_tab="password",
-        profile_errors={},
-        profile_data={
-            "full_name": user.full_name,
-            "phone": user.phone,
-            "email": user.email,
-        },
+        "auth/change_password.html",
         password_errors=errors,
     )

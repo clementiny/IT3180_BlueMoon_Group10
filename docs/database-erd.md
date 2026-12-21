@@ -1,6 +1,6 @@
-# Sơ đồ Quan hệ Cơ sở Dữ liệu (ERD) — BlueMoon v1.0
+# Sơ đồ Quan hệ Cơ sở Dữ liệu (ERD) — BlueMoon v2.0
 
-Tài liệu này phản ánh **chính xác 100%** lược đồ 14 bảng chuẩn hóa (Phương án A) trong [`app/models.py`](../app/models.py) của hệ thống **Quản lý Thu phí và Cư dân Chung cư BlueMoon v1.0** (SQLite `instance/bluemoon.db` với `PRAGMA foreign_keys=ON` và `PRAGMA journal_mode=WAL`).
+Tài liệu này phản ánh **chính xác 100%** lược đồ **16 bảng chuẩn hóa** (kế thừa trọn vẹn 14 bảng v1.0 và bổ sung 02 bảng v2.0: `vehicles`, `utility_bills`) trong [`app/models.py`](../app/models.py) của hệ thống **Quản lý Thu phí và Cư dân Chung cư BlueMoon v2.0** (SQLite `instance/bluemoon.db` với `PRAGMA foreign_keys=ON` và `PRAGMA journal_mode=WAL`).
 
 ---
 
@@ -19,6 +19,8 @@ erDiagram
     residents ||--o{ resident_histories : "has history"
     households ||--o{ temporary_residences : "hosts/tracks"
     residents ||--o{ temporary_residences : "temp record"
+    households ||--o{ vehicles : "registers parking"
+    households ||--o{ utility_bills : "utility notices"
     billing_periods ||--o{ invoices : "generates"
     households ||--o{ invoices : "owes"
     invoices ||--|{ invoice_items : "contains snapshot items"
@@ -157,8 +159,9 @@ erDiagram
         VARCHAR code UK "VARCHAR(30) NOT NULL"
         VARCHAR name "VARCHAR(150) NOT NULL"
         VARCHAR fee_group "VARCHAR(20) NOT NULL: MANDATORY | VOLUNTARY"
-        VARCHAR mandatory_subtype "VARCHAR(20) NULLABLE: SERVICE | MANAGEMENT | OTHER"
-        INTEGER unit_price "NULLABLE (so duong, VND/m2/thang)"
+        VARCHAR mandatory_subtype "VARCHAR(20) NULLABLE: SERVICE | MANAGEMENT | PARKING_MOTORBIKE | PARKING_CAR | ELECTRICITY | WATER | INTERNET | OTHER"
+        VARCHAR calc_method "VARCHAR(20) NOT NULL: PER_SQM | PER_VEHICLE | UTILITY_BILL | VOLUNTARY"
+        INTEGER unit_price "NULLABLE (so duong, VND/m2 hoac VND/xe)"
         INTEGER suggested_amount "NULLABLE (so duong, VND)"
         DATE start_date "NOT NULL"
         DATE end_date "NOT NULL (tu start_date tro di)"
@@ -167,6 +170,28 @@ erDiagram
         INTEGER created_by FK "NULLABLE -> users.id (SET NULL)"
         INTEGER updated_by FK "NULLABLE -> users.id (SET NULL)"
         DATETIME created_at "NOT NULL"
+        DATETIME updated_at "NOT NULL"
+    }
+
+    vehicles {
+        INTEGER id PK
+        INTEGER household_id FK "NOT NULL -> households.id (RESTRICT)"
+        VARCHAR vehicle_type "VARCHAR(20) NOT NULL: MOTORBIKE | CAR"
+        VARCHAR license_plate UK "VARCHAR(20) NOT NULL (duy nhat khi ACTIVE)"
+        DATE registered_date "NOT NULL"
+        DATE cancelled_date "NULLABLE (bat buoc >= registered_date khi INACTIVE)"
+        VARCHAR status "VARCHAR(20) NOT NULL: ACTIVE | INACTIVE"
+        VARCHAR notes "VARCHAR(255) NULLABLE (mo ta xe / vi tri do)"
+        DATETIME created_at "NOT NULL"
+    }
+
+    utility_bills {
+        INTEGER id PK
+        VARCHAR period_code "VARCHAR(7) NOT NULL (YYYY-MM)"
+        INTEGER household_id FK "NOT NULL -> households.id (RESTRICT)"
+        VARCHAR utility_type "VARCHAR(20) NOT NULL: ELECTRICITY | WATER | INTERNET"
+        INTEGER amount "NOT NULL (>= 0, VND theo thong bao NCC)"
+        VARCHAR notes "VARCHAR(255) NULLABLE"
         DATETIME updated_at "NOT NULL"
     }
 
@@ -198,8 +223,10 @@ erDiagram
         INTEGER invoice_id FK "NOT NULL -> invoices.id (RESTRICT)"
         INTEGER fee_type_id FK "NOT NULL -> fee_types.id (RESTRICT)"
         VARCHAR fee_name_snapshot "VARCHAR(150) NOT NULL"
-        NUMERIC area_sqm_snapshot "NUMERIC(8,2) NOT NULL"
-        INTEGER unit_price_snapshot "NOT NULL"
+        NUMERIC quantity_snapshot "NUMERIC(8,2) NOT NULL DEFAULT 0"
+        NUMERIC area_sqm_snapshot "NUMERIC(8,2) NOT NULL DEFAULT 0"
+        INTEGER unit_price_snapshot "NOT NULL DEFAULT 0"
+        VARCHAR detail_note "VARCHAR(255) NULLABLE (bien so xe / ghi chu NCC)"
         INTEGER amount "NOT NULL (khong am)"
     }
 
@@ -258,24 +285,26 @@ erDiagram
 
 ---
 
-## 2. Bảng ánh xạ 14 bảng CSDL sang 05 phân hệ (`UC01`–`UC22`)
+## 2. Bảng ánh xạ 16 bảng CSDL sang 07 phân hệ (`UC01`–`UC27`)
 
 | STT | Tên bảng SQLite | Model Python | Phân hệ chính | Các Use Case liên quan & Vai trò nghiệp vụ |
 | :-: | :--- | :--- | :--- | :--- |
 | 1 | `users` | `User` | `auth` (TV1) | `UC01`–`UC04`: Xác thực phiên, đăng ký cư dân, đổi mật khẩu, đồng bộ liên hệ & khóa tự động khi hộ rời đi |
 | 2 | `apartments` | `Apartment` | `residents` (TV2) | `UC05`, `UC06`, `UC11`, `UC13`: Danh mục căn hộ, diện tích sở hữu `area_sqm`, `@hybrid_property status` |
-| 3 | `households` | `Household` | `residents` (TV2) | `UC05`, `UC06`, `UC10`, `UC11`, `UC13`–`UC22`: Sổ hộ khẩu gắn căn hộ, gốc cô lập dữ liệu Cư dân |
+| 3 | `households` | `Household` | `residents` (TV2) | `UC05`, `UC06`, `UC10`, `UC11`, `UC13`–`UC27`: Sổ hộ khẩu gắn căn hộ, gốc cô lập dữ liệu Cư dân |
 | 4 | `residents` | `Resident` | `residents` (TV2) | `UC02`, `UC07`–`UC11`: Nhân khẩu thường trú, tạm trú, tạm vắng (bắt buộc `date_of_birth` & `gender`; CCCD bắt buộc từ đủ 14 tuổi) |
 | 5 | `household_histories` | `HouseholdHistory` | `residents` (TV2) | `UC06`, `UC10`: Nhật ký bất biến các biến động cấp hộ (`MOVE_OUT`, `CHANGE_HEAD`, `SPLIT`) |
 | 6 | `resident_histories` | `ResidentHistory` | `residents` (TV2) | `UC06`–`UC08`, `UC10`: Nhật ký biến động nhân khẩu (`ADD`, `MOVE_OUT`, `DECEASED`, `SPLIT`) |
 | 7 | `temporary_residences` | `TemporaryResidence` | `residents` (TV2) | `UC09`, `UC10`, `UC11`: Hồ sơ đăng ký tạm trú / khai báo tạm vắng có thời hạn |
-| 8 | `fee_types` | `FeeType` | `fees` (TV3) | `UC12`, `UC13`, `UC17`, `UC19`, `UC21`, `UC22`: Danh mục phí bắt buộc & các đợt quỹ tự nguyện |
-| 9 | `billing_periods` | `BillingPeriod` | `fees` (TV3) | `UC13`, `UC14`, `UC20`, `UC21`: Kỳ thu phí bắt buộc hằng tháng (`YYYY-MM` / `MM/YYYY`) |
-| 10 | `invoices` | `Invoice` | `fees` / `payments` / `reports` | `UC13`, `UC15`, `UC16`, `UC18`, `UC20`, `UC21`: Phiếu phải thu theo hộ – kỳ (lược bỏ cột suy diễn) |
-| 11 | `invoice_items` | `InvoiceItem` | `fees` / `reports` | `UC13`, `UC15`, `UC21`: Dòng chi tiết từng loại phí bắt buộc đã chốt cứng đơn giá trong kỳ |
+| 8 | `fee_types` | `FeeType` | `fees` (TV3) | `UC12`, `UC13`, `UC17`, `UC19`, `UC21`, `UC22`: Danh mục phí vận hành (`PER_SQM`), gửi xe (`PER_VEHICLE`), thu hộ (`UTILITY_BILL`) & quỹ tự nguyện |
+| 9 | `billing_periods` | `BillingPeriod` | `fees` (TV3) | `UC13`, `UC14`, `UC20`, `UC21`, `UC25`: Kỳ thu phí bắt buộc hằng tháng (`YYYY-MM` / `MM/YYYY`) |
+| 10 | `invoices` | `Invoice` | `fees` / `payments` / `reports` | `UC13`, `UC15`, `UC16`, `UC18`, `UC20`, `UC21`: Phiếu phải thu hợp nhất theo hộ – kỳ (gồm vận hành + gửi xe + thu hộ tiện ích) |
+| 11 | `invoice_items` | `InvoiceItem` | `fees` / `reports` | `UC13`, `UC15`, `UC21`: Dòng chi tiết từng khoản phí đã chốt cứng công thức (`calc_method_snapshot`, `quantity_snapshot`, `unit_price_snapshot`) |
 | 12 | `payments` | `Payment` | `payments` (TV4) / `reports` | `UC15`–`UC22`: Giao dịch nộp phí bắt buộc & đóng góp tự nguyện theo đối soát 2 bước |
 | 13 | `payment_allocations` | `PaymentAllocation` | `payments` (TV4) | `UC16`, `UC18`: Bảng phân bổ 1 giao dịch phí bắt buộc cho 1 hoặc nhiều kỳ hóa đơn (`invoices`) |
 | 14 | `notifications` | `Notification` | `fees` (TV3) / `payments` (TV4) | `UC14`, `UC15`: Thông báo khoản thu In-app theo đợt `batch_code` gắn theo `household_id` |
+| 15 | `vehicles` *(v2.0)* | `Vehicle` | `parking` (TV2) / `fees` (TV3) | `UC23`, `UC24`: Phương tiện gửi xe máy (70.000đ) & ô tô (1.200.000đ) đăng ký theo hộ; tự động hủy khi hộ chuyển đi |
+| 16 | `utility_bills` *(v2.0)* | `UtilityBill` | `utilities` (TV3) / `fees` (TV3) | `UC25`: Số tiền thu hộ Điện, Nước, Internet hàng tháng theo thông báo nhà cung cấp; khóa sửa khi kỳ đã chốt |
 
 ---
 
@@ -305,7 +334,7 @@ erDiagram
 
 ## 4. SQLite `TRIGGER` bảo vệ toàn vẹn liên bảng
 
-Hệ thống tự động cài đặt 06 Trigger SQLite qua `after_create`:
+Hệ thống tự động cài đặt **12 Trigger SQLite** qua `after_create` (06 Trigger v1.0 + 06 Trigger v2.0):
 
 | Tên Trigger | Bảng & Sự kiện | Mục đích bảo vệ |
 | :--- | :--- | :--- |
@@ -315,6 +344,12 @@ Hệ thống tự động cài đặt 06 Trigger SQLite qua `after_create`:
 | `trg_users_validate_resident_household_insert` | `users` (`BEFORE INSERT`) | Ép tài khoản `RESIDENT` mới tạo phải có `users.household_id == residents.household_id`. |
 | `trg_users_validate_resident_household_update` | `users` (`BEFORE UPDATE`) | Giữ nhất quán `users.household_id == residents.household_id` đối với tài khoản đang hoạt động (`is_active = 1`) hoặc khi thay đổi liên kết. |
 | `trg_residents_block_split_active_user` | `residents` (`BEFORE UPDATE OF household_id`) | Tại `UC06` Tách hộ: bắt buộc vô hiệu hóa (`is_active = 0`) tài khoản Cư dân cũ trước khi chuyển nhân khẩu sang hộ mới, nhờ đó giữ nguyên lịch sử kiểm toán hộ cũ mà không kẹt khóa ngoại. |
+| `trg_vehicles_validate_insert` *(v2.0)* | `vehicles` (`BEFORE INSERT`) | Chặn đăng ký xe `ACTIVE` cho hộ không còn `ACTIVE`. |
+| `trg_vehicles_validate_update` *(v2.0)* | `vehicles` (`BEFORE UPDATE`) | Chặn giữ/kích hoạt xe `ACTIVE` cho hộ không còn `ACTIVE`. |
+| `trg_households_auto_deactivate_vehicles_on_move_out` *(v2.0)* | `households` (`AFTER UPDATE OF status`) | Khi hộ chuyển sang `MOVED_OUT`, tự động chuyển toàn bộ xe `ACTIVE` của hộ sang `INACTIVE` và gán `cancelled_date` hợp lệ. |
+| `trg_utility_bills_block_finalized_insert` *(v2.0)* | `utility_bills` (`BEFORE INSERT`) | Chặn thêm bản ghi thu hộ Điện–Nước–Internet cho kỳ đã `FINALIZED` hoặc hộ không còn `ACTIVE`. |
+| `trg_utility_bills_block_finalized_update` *(v2.0)* | `utility_bills` (`BEFORE UPDATE`) | Chặn sửa bản ghi thu hộ nếu kỳ cũ hoặc kỳ mới đã `FINALIZED`. |
+| `trg_utility_bills_block_finalized_delete` *(v2.0)* | `utility_bills` (`BEFORE DELETE`) | Chặn xóa bản ghi thu hộ của kỳ đã `FINALIZED`. |
 
 ---
 
@@ -324,6 +359,10 @@ Hệ thống tự động cài đặt 06 Trigger SQLite qua `after_create`:
 - **`users`:** `ck_users_role`, `ck_users_role_links` (`BQT` không gắn hộ/nhân khẩu; `RESIDENT` bắt buộc gắn cả `household_id` và `resident_id`), `ck_users_active_deactivated_pair` (`is_active = 0` phải có `deactivated_at`).
 - **`households`:** `ck_households_status`, `ck_households_move_out_pair` (`ACTIVE` thì `move_out_date IS NULL`; `MOVED_OUT` phải có `move_out_date`).
 - **`residents`:** `ck_residents_gender`, `ck_residents_status`, `ck_residents_temp_not_head` (khách `TEMPORARY_RESIDENCE` không thể làm Chủ hộ).
+- **`fee_types`:** `ck_fee_types_group`, `ck_fee_types_calc_method` (`PER_SQM`, `PER_VEHICLE`, `UTILITY_BILL`, `VOLUNTARY`), `ck_fee_types_mandatory_subtype`, `ck_fee_types_status`, `ck_fee_types_dates`, `ck_fee_types_unit_price`, `ck_fee_types_suggested_amount`.
+- **`invoice_items`:** `ck_invoice_items_quantity_nonneg`, `ck_invoice_items_unit_price_nonneg`, `ck_invoice_items_amount_nonneg`.
+- **`vehicles`:** `ck_vehicles_type` (`MOTORBIKE`, `CAR`), `ck_vehicles_status` (`ACTIVE`, `INACTIVE`), `ck_vehicles_cancelled_pair` (`ACTIVE` thì `cancelled_date IS NULL`; `INACTIVE` phải có `cancelled_date >= registered_date`).
+- **`utility_bills`:** `ck_utility_bills_period_format` (`YYYY-MM`), `ck_utility_bills_type` (`ELECTRICITY`, `WATER`, `INTERNET`), `ck_utility_bills_amount_nonneg` (`amount >= 0`).
 - **`billing_periods`:** `ck_billing_periods_month`, `ck_billing_periods_year`, `ck_billing_periods_code_format` (`period_code = printf('%04d-%02d', year, month)`).
 - **`payments`:** `ck_payments_fee_type_by_group` (`VOLUNTARY` bắt buộc có `fee_type_id`, `MANDATORY` phải `NULL`), `ck_payments_confirmed_audit` (`CONFIRMED` bắt buộc có `receipt_code`, `confirmed_by`, `confirmed_at`), `ck_payments_rejected_audit` (`REJECTED` bắt buộc có `rejection_reason` khác rỗng, `confirmed_by`, `confirmed_at`), `ck_payments_online_fields` (`ONLINE` bắt buộc có `bank_ref_code`, `transfer_time`, phương thức `BANK_TRANSFER` hoặc `VIETQR`).
 - **`notifications`:** `ck_notifications_read_pair` (`is_read = 1` phải có `read_at`), `ck_notifications_source_by_type` (`MANDATORY` gắn `billing_period_id`; `VOLUNTARY` gắn `fee_type_id`).
@@ -339,6 +378,8 @@ Hệ thống tự động cài đặt 06 Trigger SQLite qua `after_create`:
 | `uq_open_fee_name_per_group` | `fee_types (fee_group, name)` | `status = 'OPEN'` |
 | `uq_payments_bank_ref_not_null` | `payments (bank_ref_code)` | `bank_ref_code IS NOT NULL` |
 | `uq_payments_receipt_not_null` | `payments (receipt_code)` | `receipt_code IS NOT NULL` |
+| `uq_active_vehicle_plate` *(v2.0)* | `vehicles (upper(license_plate))` | `status = 'ACTIVE'` |
+| `uq_utility_bill_period_hh_type` *(v2.0)* | `utility_bills (period_code, household_id, utility_type)` | `UniqueConstraint` chống trùng khoản thu hộ trong cùng kỳ của 1 hộ |
 | `uq_residents_id_household` | `residents (id, household_id)` | `UniqueConstraint` khóa định danh cặp nhân khẩu – hộ |
 | `uq_billing_period_year_month`, `uq_invoice_period_household`, `uq_invoice_item_fee`, `uq_payment_allocation_pair` | `billing_periods`, `invoices`, `invoice_items`, `payment_allocations` | `UniqueConstraint` chống chốt trùng kỳ thu và phân bổ trùng |
 
@@ -348,6 +389,7 @@ Hệ thống tự động cài đặt 06 Trigger SQLite qua `after_create`:
 - `payment_allocations (payment_id)` · `payment_allocations (invoice_id)`
 - `payments (household_id, status)` · `payments (payment_type, status)`
 - `notifications (household_id, is_read)` · `notifications (batch_code)`
+- `vehicles (household_id, status, vehicle_type)` · `utility_bills (period_code, household_id)`
 
 ---
 
