@@ -1,6 +1,6 @@
 """Blueprint Quản lý phương tiện gửi xe — BlueMoon v2.0 (UC23, UC24)."""
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
@@ -8,6 +8,10 @@ from sqlalchemy.orm import selectinload
 from app.decorators import bqt_required, get_current_household_id, resident_required
 from app.models import (
     Apartment,
+    FEE_GROUP_MANDATORY,
+    FEE_SUBTYPE_PARKING_CAR,
+    FEE_SUBTYPE_PARKING_MOTORBIKE,
+    FeeType,
     HOUSEHOLD_ACTIVE,
     Household,
     VEHICLE_ACTIVE,
@@ -117,6 +121,45 @@ def vehicles():
         has_filters=bool(q or vtype or status_q or household_id_q),
         today_iso=today_vn().isoformat(),
     )
+
+
+@parking_bp.route("/rates/update", methods=["POST"])
+@bqt_required
+def update_parking_rates():
+    """Cập nhật nhanh đơn giá gửi xe máy & ô tô (đồng bộ trực tiếp với Danh mục khoản thu)."""
+    raw_mb = (request.form.get("motorbike_rate") or "").strip().replace(".", "").replace(",", "")
+    raw_car = (request.form.get("car_rate") or "").strip().replace(".", "").replace(",", "")
+
+    try:
+        mb_rate = int(raw_mb)
+        car_rate = int(raw_car)
+        if mb_rate <= 0 or car_rate <= 0:
+            raise ValueError("Đơn giá phải lớn hơn 0")
+    except ValueError:
+        flash("Đơn giá gửi xe máy và ô tô phải là số nguyên dương lớn hơn 0.", "danger")
+        return redirect(url_for("parking.vehicles"))
+
+    ft_mb = FeeType.query.filter_by(
+        fee_group=FEE_GROUP_MANDATORY, mandatory_subtype=FEE_SUBTYPE_PARKING_MOTORBIKE
+    ).first()
+    ft_car = FeeType.query.filter_by(
+        fee_group=FEE_GROUP_MANDATORY, mandatory_subtype=FEE_SUBTYPE_PARKING_CAR
+    ).first()
+    if not ft_mb or not ft_car:
+        flash("Không tìm thấy cấu hình khoản phí gửi xe trong Danh mục khoản thu.", "danger")
+        return redirect(url_for("parking.vehicles"))
+
+    ft_mb.unit_price = mb_rate
+    ft_mb.updated_by = g.current_user.id
+    ft_car.unit_price = car_rate
+    ft_car.updated_by = g.current_user.id
+    db.session.commit()
+
+    flash(
+        f"Đã cập nhật đơn giá gửi xe thành công (Xe máy: {mb_rate:,} đ/xe/tháng · Ô tô: {car_rate:,} đ/xe/tháng).".replace(",", "."),
+        "success",
+    )
+    return redirect(url_for("parking.vehicles"))
 
 
 @parking_bp.route("/vehicles/create", methods=["POST"])
