@@ -66,7 +66,7 @@
     <div class="bm-kpi-minimal">
       <div class="bm-kpi-minimal-label">Tổng thu hộ kỳ {{ period_display }}</div>
       <div class="bm-kpi-minimal-value" style="color: #15803D;" id="kpiGrandTotal">{{ grand_total|vnd }} <span class="fs-6 fw-normal text-muted">đ</span></div>
-      <div class="bm-kpi-minimal-sub">Đã có số liệu: {{ entered_hh_count }}/{{ rows|length }} hộ</div>
+      <div class="bm-kpi-minimal-sub">Đã có số liệu: <span id="kpiEnteredCount">{{ entered_hh_count }}</span>/{{ rows|length }} hộ</div>
     </div>
   </div>
 </div>
@@ -76,7 +76,7 @@
   <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
     <form method="get" action="{{ url_for('utilities.bills') }}" class="d-flex flex-wrap align-items-center gap-2" data-no-loading>
       <label for="period-select" class="small fw-semibold mb-0">Kỳ thu hộ:</label>
-      <select id="period-select" name="period" class="form-select form-select-sm bm-bright-input" style="width: 210px;" onchange="this.form.submit()">
+      <select id="period-select" name="period" class="form-select form-select-sm bm-bright-input" style="width: 210px;" data-current-period="{{ period_code }}">
         {% for c in period_choices %}
         <option value="{{ c.code }}" {% if c.code == period_code %}selected{% endif %}>
           Kỳ {{ c.label }} ({{ 'Đã chốt kỳ' if c.is_finalized else 'Đang mở nhập' }})
@@ -114,16 +114,22 @@
     <div class="card-header bg-transparent border-bottom py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
       <div class="d-flex flex-wrap align-items-center gap-3">
         <h2 class="h6 fw-bold mb-0">Bảng kê thu hộ Điện – Nước – Internet kỳ {{ period_display }} ({{ rows|length }} hộ đang cư trú)</h2>
+        {% if rows %}
+        <div class="input-group input-group-sm" style="width: 210px;">
+          <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search" aria-hidden="true"></i></span>
+          <input type="search" id="utilitySearchApt" class="form-control border-start-0 bm-bright-input" placeholder="Tìm nhanh căn hộ, chủ hộ...">
+        </div>
+        {% endif %}
         {% if not is_finalized and rows %}
         <div class="form-check form-switch mb-0 small">
           <input class="form-check-input" type="checkbox" role="switch" id="toggleOnlyMissing">
-          <label class="form-check-label text-muted fw-medium" for="toggleOnlyMissing">Chỉ xem hộ chưa nhập ({{ missing_apartments|length }})</label>
+          <label class="form-check-label text-muted fw-medium" for="toggleOnlyMissing">Chỉ xem hộ chưa nhập (<span id="missingToggleCount">{{ missing_apartments|length }}</span>)</label>
         </div>
         {% endif %}
       </div>
       <div class="d-flex flex-wrap gap-2">
         {% if not is_finalized and rows %}
-        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" id="btnResetMatrix" title="Khôi phục các ô về dữ liệu đã lưu gần nhất">
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 js-reset-matrix" id="btnResetMatrix" title="Khôi phục các ô về dữ liệu đã lưu gần nhất">
           <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Hoàn tác chưa lưu
         </button>
         {% endif %}
@@ -151,14 +157,14 @@
           <tbody>
             {% for r in rows %}
             {% set hh = r.household %}
-            <tr class="utility-row {% if not r.has_any and not is_finalized %}table-warning{% endif %}" data-has-any="{{ '1' if r.has_any else '0' }}">
+            <tr class="utility-row {% if not r.has_any and not is_finalized %}table-warning{% endif %}" data-has-any="{{ '1' if r.has_any else '0' }}" data-search="{{ (hh.apartment.apartment_number ~ ' ' ~ hh.household_code ~ ' ' ~ (r.head.full_name if r.head else ''))|lower }}">
               <td class="center-col ps-3 text-muted">{{ loop.index }}</td>
               <td class="text-col">
                 <div class="fw-semibold text-dark">Căn {{ hh.apartment.apartment_number }} <span class="text-muted fw-normal">({{ hh.household_code }})</span></div>
                 <div class="text-muted" style="font-size: 0.76rem;">{{ r.head.full_name if r.head else '—' }}</div>
               </td>
               <td class="num-col">
-                <input type="number" min="0" step="1000"
+                <input type="number" min="0" step="1"
                        name="electricity_{{ hh.id }}"
                        value="{{ r.electricity }}"
                        class="form-control form-control-sm text-end bm-bright-input js-util-input js-util-elec"
@@ -166,7 +172,7 @@
                        {% if is_finalized %}readonly disabled{% endif %}>
               </td>
               <td class="num-col">
-                <input type="number" min="0" step="1000"
+                <input type="number" min="0" step="1"
                        name="water_{{ hh.id }}"
                        value="{{ r.water }}"
                        class="form-control form-control-sm text-end bm-bright-input js-util-input js-util-water"
@@ -174,7 +180,7 @@
                        {% if is_finalized %}readonly disabled{% endif %}>
               </td>
               <td class="num-col">
-                <input type="number" min="0" step="1000"
+                <input type="number" min="0" step="1"
                        name="internet_{{ hh.id }}"
                        value="{{ r.internet }}"
                        class="form-control form-control-sm text-end bm-bright-input js-util-input js-util-net"
@@ -206,6 +212,19 @@
         {{ render_empty_state("Chưa có hộ gia đình đang cư trú", "", icon="bi-house-door") }}
       {% endif %}
     </div>
+    {% if not is_finalized and rows %}
+    <div class="card-footer bg-white border-top py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <span class="small text-muted">Nhập trực tiếp số tiền (VNĐ) theo hóa đơn nhà cung cấp rồi bấm Lưu để cập nhật.</span>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 js-reset-matrix" title="Khôi phục các ô về dữ liệu đã lưu gần nhất">
+          <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Hoàn tác chưa lưu
+        </button>
+        <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3">
+          <i class="bi bi-save me-1" aria-hidden="true"></i>Lưu bảng thu hộ kỳ {{ period_display }}
+        </button>
+      </div>
+    </div>
+    {% endif %}
   </div>
 </form>
 
@@ -244,24 +263,37 @@
 document.addEventListener("DOMContentLoaded", function () {
   const isFinalized = {{ 'true' if is_finalized else 'false' }};
   const toggleMissing = document.getElementById("toggleOnlyMissing");
-  const btnReset = document.getElementById("btnResetMatrix");
+  const searchApt = document.getElementById("utilitySearchApt");
+  const periodSelect = document.getElementById("period-select");
 
   function fmtVnd(n) {
     return Math.max(0, Math.round(Number(n) || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   }
 
-  function applyMissingFilter() {
-    if (!toggleMissing) return;
-    const onlyMissing = toggleMissing.checked;
+  function hasUnsavedChanges() {
+    let changed = false;
+    document.querySelectorAll("#utilityMatrixTable tbody input").forEach(function (inp) {
+      if (inp.value !== inp.defaultValue) changed = true;
+    });
+    return changed;
+  }
+
+  function applyRowFilters() {
+    const onlyMissing = toggleMissing ? toggleMissing.checked : false;
+    const kw = (searchApt ? searchApt.value : "").trim().toLowerCase();
     document.querySelectorAll("#utilityMatrixTable tbody tr.utility-row").forEach(function (row) {
       const hasAny = row.getAttribute("data-has-any") === "1";
-      row.style.display = onlyMissing && hasAny ? "none" : "";
+      const hay = row.getAttribute("data-search") || "";
+      const hideByMissing = onlyMissing && hasAny;
+      const hideBySearch = kw && hay.indexOf(kw) === -1;
+      row.style.display = (hideByMissing || hideBySearch) ? "none" : "";
     });
   }
 
   function recalcTotals() {
-    let sumElec = 0, sumWater = 0, sumNet = 0;
+    let sumElec = 0, sumWater = 0, sumNet = 0, enteredCount = 0, totalRows = 0;
     document.querySelectorAll("#utilityMatrixTable tbody tr.utility-row").forEach(function (row) {
+      totalRows += 1;
       const e = parseInt(row.querySelector(".js-util-elec")?.value || "0", 10) || 0;
       const w = parseInt(row.querySelector(".js-util-water")?.value || "0", 10) || 0;
       const n = parseInt(row.querySelector(".js-util-net")?.value || "0", 10) || 0;
@@ -274,6 +306,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (cell) cell.textContent = fmtVnd(rowTotal);
 
       const hasDataNow = rowTotal > 0 || note.length > 0;
+      if (hasDataNow) enteredCount += 1;
       row.setAttribute("data-has-any", hasDataNow ? "1" : "0");
       if (!isFinalized) {
         row.classList.toggle("table-warning", !hasDataNow);
@@ -289,27 +322,45 @@ document.addEventListener("DOMContentLoaded", function () {
     const elW = document.getElementById("kpiTotalWater");
     const elN = document.getElementById("kpiTotalNet");
     const elG = document.getElementById("kpiGrandTotal");
+    const elEntered = document.getElementById("kpiEnteredCount");
+    const elMissing = document.getElementById("missingToggleCount");
     if (elE) elE.innerHTML = fmtVnd(sumElec) + ' <span class="fs-6 fw-normal text-muted">đ</span>';
     if (elW) elW.innerHTML = fmtVnd(sumWater) + ' <span class="fs-6 fw-normal text-muted">đ</span>';
     if (elN) elN.innerHTML = fmtVnd(sumNet) + ' <span class="fs-6 fw-normal text-muted">đ</span>';
     if (elG) elG.innerHTML = fmtVnd(sumElec + sumWater + sumNet) + ' <span class="fs-6 fw-normal text-muted">đ</span>';
+    if (elEntered) elEntered.textContent = String(enteredCount);
+    if (elMissing) elMissing.textContent = String(Math.max(0, totalRows - enteredCount));
   }
 
   document.querySelectorAll(".js-util-input, .js-util-note").forEach(function (inp) {
     inp.addEventListener("input", recalcTotals);
   });
   if (toggleMissing) {
-    toggleMissing.addEventListener("change", applyMissingFilter);
+    toggleMissing.addEventListener("change", applyRowFilters);
   }
-  if (btnReset) {
-    btnReset.addEventListener("click", function () {
+  if (searchApt) {
+    searchApt.addEventListener("input", applyRowFilters);
+  }
+  if (periodSelect) {
+    periodSelect.addEventListener("change", function () {
+      if (!isFinalized && hasUnsavedChanges()) {
+        if (!window.confirm("Bạn có thay đổi chưa lưu trên bảng thu hộ hiện tại. Chuyển sang kỳ khác sẽ làm mất các thay đổi này?")) {
+          periodSelect.value = periodSelect.getAttribute("data-current-period") || periodSelect.value;
+          return;
+        }
+      }
+      periodSelect.form.submit();
+    });
+  }
+  document.querySelectorAll(".js-reset-matrix").forEach(function (btn) {
+    btn.addEventListener("click", function () {
       document.querySelectorAll("#utilityMatrixTable tbody input").forEach(function (inp) {
         inp.value = inp.defaultValue;
       });
       recalcTotals();
-      applyMissingFilter();
+      applyRowFilters();
     });
-  }
+  });
 });
 </script>
 {% endblock %}

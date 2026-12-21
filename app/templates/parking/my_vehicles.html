@@ -69,7 +69,7 @@
               <div style="font-size: 0.74rem;">Hủy: {{ v.cancelled_date|date_vn }}</div>
               {% endif %}
             </td>
-            <td class="num-col fw-semibold">{{ rate|vnd }}</td>
+            <td class="num-col fw-semibold {% if v.status == 'ACTIVE' %}text-dark{% else %}text-muted text-decoration-line-through{% endif %}">{{ rate|vnd }}</td>
             <td class="text-col">
               <span class="badge rounded-pill fw-medium px-2 py-1 {{ v.status|vehicle_status_badge }}">
                 {{ v.status|vehicle_status_label }}

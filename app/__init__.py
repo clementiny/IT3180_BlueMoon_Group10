@@ -198,7 +198,7 @@ def _register_request_hooks(app: Flask) -> None:
             "ROLE_RESIDENT": ROLE_RESIDENT,
             "STATUS_LABELS": STATUS_LABELS,
             "STATUS_BADGE_CLASSES": STATUS_BADGE_CLASSES,
-            "app_name": "BlueMoon v1.0",
+            "app_name": "BlueMoon v2.0",
         }
 
 
@@ -272,7 +272,7 @@ def _register_core_routes(app: Flask) -> None:
             return jsonify(
                 {
                     "status": "ok",
-                    "app": "BlueMoon v1.0",
+                    "app": "BlueMoon v2.0",
                     "database": "connected",
                     "foreign_keys": int(fk_row[0]) if fk_row else None,
                     "journal_mode": str(wal_row[0]) if wal_row else None,

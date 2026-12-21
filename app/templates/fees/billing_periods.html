@@ -279,7 +279,7 @@
     <form method="post" action="{{ url_for('fees.billing_periods') }}" data-no-loading>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="row g-3 align-items-end">
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-md-4">
           <label class="form-label small fw-medium">Tháng <span class="text-danger">*</span></label>
           <select name="month" class="form-select form-select-sm bm-bright-input">
             {% for m in range(1, 13) %}
@@ -287,17 +287,17 @@
             {% endfor %}
           </select>
         </div>
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-md-4">
           <label class="form-label small fw-medium">Năm <span class="text-danger">*</span></label>
           <input type="number" name="year" value="{{ sel_year }}" min="2020" max="2100" class="form-control form-control-sm bm-bright-input" required>
         </div>
-        <div class="col-12 col-md-3">
+        <div class="col-12 col-md-4">
           <label class="form-label small fw-medium">Hạn thanh toán <span class="text-danger">*</span></label>
           <input type="date" name="due_date" value="{{ sel_due }}" class="form-control form-control-sm bm-bright-input" required>
         </div>
-        <div class="col-12 col-md-5">
+        <div class="col-12">
           <label class="form-label small fw-medium d-block">Khoản phí bắt buộc áp dụng <span class="text-danger">*</span></label>
-          <div class="d-flex flex-wrap gap-3 p-2 border rounded-3 bg-light small">
+          <div class="d-flex flex-wrap gap-3 p-2 px-3 border rounded-3 bg-light small">
             {% if open_mandatory %}
               {% for f in open_mandatory %}
               <div class="form-check mb-0">
@@ -567,8 +567,8 @@
             <td class="num-col">{{ row.household_count }}</td>
             <td class="num-col fw-semibold text-dark">{{ row.expected|vnd }}</td>
             <td class="num-col">
-              <div class="fw-semibold" style="color: #15803D;">{{ row.collected|vnd }}</div>
-              <div class="small" style="color: {% if row.remaining > 0 %}#BE123C{% else %}#6B7280{% endif %};">{{ row.remaining|vnd }}</div>
+              <div class="fw-semibold" style="color: #15803D;"><span class="text-muted fw-normal">Thu:</span> {{ row.collected|vnd }}</div>
+              <div class="small" style="color: {% if row.remaining > 0 %}#BE123C{% else %}#6B7280{% endif %};"><span class="text-muted fw-normal">Nợ:</span> {{ row.remaining|vnd }}</div>
             </td>
             <td class="center-col" style="min-width: 150px;">
               <div class="d-flex justify-content-between small mb-1">
