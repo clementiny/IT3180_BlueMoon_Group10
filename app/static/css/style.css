@@ -560,6 +560,33 @@ textarea:focus-visible,
   }
 }
 
+@media (min-width: 992px) {
+  .bm-header-inner > .d-flex:first-child {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .bm-header-inner > .d-flex:first-child > nav {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .bm-header-inner > .d-flex:first-child > nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .bm-topnav {
+    width: max-content;
+  }
+
+  .bm-header-inner > .d-flex:last-child {
+    flex: 0 0 auto;
+  }
+}
+
 .bm-subbar {
   display: flex;
   flex-wrap: wrap;
