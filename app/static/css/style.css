@@ -447,8 +447,8 @@ textarea:focus-visible,
   border-radius: 999px;
   font-size: 0.71rem;
   font-weight: 700;
-  background: #E0E7FF;
-  color: #3730A3;
+  background: var(--bm-primary-soft);
+  color: var(--bm-primary-hover);
   line-height: 1;
 }
 
@@ -462,8 +462,8 @@ textarea:focus-visible,
   border-radius: 999px;
   font-size: 0.71rem;
   font-weight: 700;
-  background: #FFE4E6;
-  color: #BE123C;
+  background: var(--bm-red-soft);
+  color: var(--bm-red);
   line-height: 1;
 }
 
@@ -589,6 +589,12 @@ textarea:focus-visible,
 }
 
 @media (min-width: 992px) {
+  .bm-dd-panel {
+    position: fixed;
+    top: 0;
+    left: 0;
+  }
+
   .bm-header-inner > .d-flex:first-child {
     flex: 1 1 0;
     min-width: 0;
@@ -643,6 +649,11 @@ textarea:focus-visible,
   box-shadow: 0 4px 16px rgba(18, 27, 54, 0.035);
   transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
   height: 100%;
+}
+
+.bm-kpi-attention {
+  border-color: var(--bm-red-border);
+  background: var(--bm-red-soft);
 }
 
 .bm-kpi-minimal:hover {
@@ -868,6 +879,20 @@ textarea:focus-visible,
   border-color: #C7D2FE;
   background: var(--bm-primary-soft);
   color: var(--bm-primary);
+}
+
+.bm-row-action-btn.bm-row-action-danger,
+.bm-row-action-btn.bm-row-action-danger:hover {
+  border-color: var(--bm-red-border);
+  background: var(--bm-red-soft);
+  color: var(--bm-red);
+}
+
+.bm-row-action-btn.bm-row-action-warning,
+.bm-row-action-btn.bm-row-action-warning:hover {
+  border-color: var(--bm-warning);
+  background: var(--bm-warning-soft);
+  color: var(--bm-warning);
 }
 
 .bm-row-more-btn {

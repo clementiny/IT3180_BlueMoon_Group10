@@ -12,7 +12,9 @@
       Bảng điều hành <span class="bm-moon-highlight">BlueMoon</span>
     </h2>
     <div class="d-flex flex-wrap gap-2">
-      <a href="{{ url_for('payments.reconcile_mandatory') }}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+      <a href="{{ url_for('payments.reconcile_mandatory') }}"
+         class="btn btn-sm rounded-pill px-3 {% if stats.pending_payments > 0 %}btn-outline-danger fw-semibold{% else %}btn-outline-secondary{% endif %}"
+         {% if stats.pending_payments > 0 %}aria-label="Đối soát, {{ stats.pending_payments }} giao dịch đang chờ"{% endif %}>
         Đối soát ({{ stats.pending_payments }})
       </a>
       <a href="{{ url_for('fees.billing_periods') }}" class="btn btn-primary btn-sm rounded-pill px-3">
@@ -60,9 +62,9 @@
     </div>
 
     <div class="col-6 col-xl-3">
-      <div class="bm-kpi-minimal" style="{% if stats.pending_payments > 0 %}border-color: var(--bm-primary-border); background: var(--bm-primary-soft);{% endif %}">
+      <div class="bm-kpi-minimal{% if stats.pending_payments > 0 %} bm-kpi-attention{% endif %}">
         <div class="bm-kpi-minimal-label">Chờ BQT đối soát</div>
-        <div class="bm-kpi-minimal-value {% if stats.pending_payments > 0 %}text-warning{% else %}text-success{% endif %}">
+        <div class="bm-kpi-minimal-value {% if stats.pending_payments > 0 %}text-danger fw-bold{% else %}text-success{% endif %}">
           {{ stats.pending_payments }} <span class="fs-6 fw-normal text-muted">giao dịch</span>
         </div>
         <div class="bm-kpi-minimal-sub">{% if stats.pending_payments > 0 %}Bấm để mở đối soát &rarr;{% else %}Đã xử lý hết giao dịch{% endif %}</div>
