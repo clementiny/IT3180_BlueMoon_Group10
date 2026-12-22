@@ -1285,6 +1285,14 @@ textarea:focus-visible,
   pointer-events: auto;
 }
 
+.bm-hero-image-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  transition: transform 0.3s ease;
+}
+
 .bm-hero-slide img {
   position: absolute;
   inset: 0;
@@ -1305,6 +1313,7 @@ textarea:focus-visible,
   position: absolute;
   inset: 0;
   z-index: 1;
+  pointer-events: none;
   background: linear-gradient(
     180deg,
     rgba(11, 19, 43, 0.06) 0%,
@@ -1529,6 +1538,7 @@ textarea:focus-visible,
 .bm-story-frame {
   border-radius: 22px;
   padding: 8px;
+  overflow: hidden;
   background: #FFFFFF;
   border: 1px solid rgba(226, 232, 240, 0.9);
   box-shadow: 0 20px 46px rgba(15, 23, 42, 0.1);
@@ -1540,6 +1550,16 @@ textarea:focus-visible,
   object-fit: cover;
   display: block;
   border-radius: 15px;
+  transition: transform 0.3s ease;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .bm-hero-slide.is-active:hover .bm-hero-image-wrap,
+  .bm-story-frame:hover img,
+  .bm-blueprint-card:hover img,
+  .bm-lightbox-img:hover {
+    transform: scale(1.025);
+  }
 }
 
 /* Panoramic Footer with Single Sleek Liquid Glass Dock */
@@ -2040,6 +2060,7 @@ textarea:focus-visible,
   width: 100%;
   height: auto;
   border-radius: 12px;
+  transition: transform 0.3s ease;
 }
 
 .bm-blueprint-zoom-pill {
@@ -2071,7 +2092,7 @@ textarea:focus-visible,
   width: 100%;
   height: auto;
   border-radius: 10px;
-  transition: width 0.22s ease;
+  transition: width 0.22s ease, transform 0.3s ease;
 }
 
 .bm-lightbox-img.is-zoomed {
