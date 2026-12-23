@@ -123,7 +123,7 @@
             </td>
             <td class="center-col pe-3">
               {% if c.is_effective_open %}
-              <a href="{{ url_for('payments.contribute_voluntary', fee_type_id=c.id) }}" class="btn btn-success btn-sm">Ủng hộ ngay</a>
+              <a href="{{ url_for('payments.contribute_voluntary', fee_type_id=c.id) }}" class="btn btn-primary btn-sm">Ủng hộ ngay</a>
               {% else %}
               <span class="text-muted">—</span>
               {% endif %}
