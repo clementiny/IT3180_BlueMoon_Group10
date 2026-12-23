@@ -102,24 +102,25 @@
       <table class="table table-hover align-middle mb-0 small">
         <thead>
           <tr>
-            <th class="text-col ps-3">Khoản phí &amp; Mã</th>
+            <th class="text-col ps-3">Khoản phí &amp; Mô tả</th>
             <th class="text-col">Cách tính</th>
             <th class="num-col">Đơn giá / Mức áp dụng</th>
-            <th class="center-col">Thời gian hiệu lực</th>
+            <th class="center-col">Hiệu lực</th>
             <th class="text-col">Trạng thái</th>
-            <th class="text-col">Mô tả</th>
             <th class="center-col pe-3">Thao tác</th>
           </tr>
         </thead>
         <tbody>
           {% for f in mandatory_fees %}
           <tr>
-            <td class="text-col ps-3">
-              <div class="fw-semibold text-dark">{{ f.name }}</div>
-              <code class="text-muted" style="font-size: 0.72rem;">{{ f.code }}</code>
+            <td class="text-col ps-3" style="max-width: 280px;">
+              <div class="fw-semibold text-dark">{{ f.name }} <code class="text-muted fw-normal ms-1" style="font-size: 0.72rem;">{{ f.code }}</code></div>
+              {% if f.description %}
+              <div class="text-muted text-truncate" style="font-size: 0.76rem;" title="{{ f.description }}">{{ f.description }}</div>
+              {% endif %}
             </td>
-            <td class="text-col">{{ render_status_badge(f.calc_method) }}</td>
-            <td class="num-col fw-bold text-dark">
+            <td class="text-col text-nowrap">{{ render_status_badge(f.calc_method) }}</td>
+            <td class="num-col fw-bold text-dark text-nowrap">
               {% if f.calc_method == 'PER_SQM' %}
                 {{ f.unit_price|vnd }} <span class="fw-normal text-muted">đ/m²</span>
               {% elif f.calc_method == 'PER_VEHICLE' %}
@@ -128,18 +129,17 @@
                 <span class="fw-normal text-muted">Theo thông báo NCC</span>
               {% endif %}
             </td>
-            <td class="center-col text-muted">{{ f.start_date|date_vn }} – {{ f.end_date|date_vn }}</td>
-            <td class="text-col">
+            <td class="center-col text-muted text-nowrap" style="font-size: 0.78rem;">{{ f.start_date|date_vn }} – {{ f.end_date|date_vn }}</td>
+            <td class="text-col text-nowrap">
               {% if f.status == 'OPEN' and not f.is_effective_open %}
                 <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">Hết hiệu lực</span>
               {% else %}
                 {{ render_status_badge(f.status) }}
               {% endif %}
             </td>
-            <td class="text-col text-muted">{{ f.description or '—' }}</td>
             <td class="center-col pe-3 text-nowrap">
-              <button type="button" class="bm-row-action-btn" data-bs-toggle="modal" data-bs-target="#modalEditFee{{ f.id }}">
-                Cập nhật
+              <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#modalEditFee{{ f.id }}">
+                <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>{{ 'Sửa đơn giá' if f.calc_method in ('PER_SQM', 'PER_VEHICLE') else 'Cập nhật' }}
               </button>
             </td>
           </tr>
@@ -167,33 +167,36 @@
       <table class="table table-hover align-middle mb-0 small">
         <thead>
           <tr>
-            <th class="text-col ps-3">Tên quỹ &amp; Mã</th>
+            <th class="text-col ps-3">Tên quỹ &amp; Mô tả</th>
             <th class="num-col">Mức gợi ý (VNĐ)</th>
             <th class="center-col">Thời gian tiếp nhận</th>
             <th class="text-col">Trạng thái</th>
-            <th class="text-col">Mô tả</th>
             <th class="center-col pe-3">Thao tác</th>
           </tr>
         </thead>
         <tbody>
           {% for f in voluntary_fees %}
           <tr>
-            <td class="text-col ps-3">
-              <div class="fw-semibold text-dark">{{ f.name }}</div>
-              <code class="text-muted" style="font-size: 0.72rem;">{{ f.code }}</code>
+            <td class="text-col ps-3" style="max-width: 300px;">
+              <div class="fw-semibold text-dark">{{ f.name }} <code class="text-muted fw-normal ms-1" style="font-size: 0.72rem;">{{ f.code }}</code></div>
+              {% if f.description %}
+              <div class="text-muted text-truncate" style="font-size: 0.76rem;" title="{{ f.description }}">{{ f.description }}</div>
+              {% endif %}
             </td>
-            <td class="num-col">{{ f.suggested_amount|vnd if f.suggested_amount else 'Tùy tâm' }}</td>
-            <td class="center-col text-muted">{{ f.start_date|date_vn }} – {{ f.end_date|date_vn }}</td>
-            <td class="text-col">
+            <td class="num-col text-nowrap">{{ f.suggested_amount|vnd if f.suggested_amount else 'Tùy tâm' }}</td>
+            <td class="center-col text-muted text-nowrap" style="font-size: 0.78rem;">{{ f.start_date|date_vn }} – {{ f.end_date|date_vn }}</td>
+            <td class="text-col text-nowrap">
               {% if f.status == 'OPEN' and not f.is_effective_open %}
                 <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">Hết hiệu lực</span>
               {% else %}
                 {{ render_status_badge(f.status) }}
               {% endif %}
             </td>
-            <td class="text-col text-muted">{{ f.description or '—' }}</td>
             <td class="center-col pe-3 text-nowrap">
               <div class="d-inline-flex align-items-center gap-1">
+                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2" data-bs-toggle="modal" data-bs-target="#modalEditFee{{ f.id }}">
+                  <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Cập nhật
+                </button>
                 {% if f.is_effective_open %}
                 <button type="button"
                         class="bm-row-action-btn js-quick-vol-notif"
@@ -203,23 +206,12 @@
                         onclick="openQuickVolNotifFromBtn(this)">
                   <i class="bi bi-megaphone" aria-hidden="true"></i>Gửi nhắc
                 </button>
-                {% else %}
-                <button type="button" class="bm-row-action-btn" data-bs-toggle="modal" data-bs-target="#modalEditFee{{ f.id }}">
-                  Cập nhật
-                </button>
                 {% endif %}
                 <div class="dropdown">
                   <button type="button" class="bm-row-more-btn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Thao tác khác cho {{ f.name }}">
                     <i class="bi bi-three-dots-vertical"></i>
                   </button>
                   <ul class="dropdown-menu dropdown-menu-end shadow-sm border" style="border-radius: 10px; font-size: 0.82rem;">
-                    {% if f.is_effective_open %}
-                    <li>
-                      <button type="button" class="dropdown-item py-2" data-bs-toggle="modal" data-bs-target="#modalEditFee{{ f.id }}">
-                        <i class="bi bi-pencil me-2 text-muted"></i>Cập nhật quỹ
-                      </button>
-                    </li>
-                    {% endif %}
                     <li>
                       <form method="post" action="{{ url_for('fees.delete_category', fee_id=f.id) }}"
                             data-confirm-title="Xác nhận xóa quỹ đóng góp"

@@ -23,6 +23,7 @@ from sqlalchemy.orm import selectinload
 
 from app.config import Config
 from app.decorators import login_required
+from app.schema_migrations import migrate_legacy_sqlite_schema
 from app.models import (
     APT_OCCUPIED,
     APT_VACANT,
@@ -198,7 +199,7 @@ def _register_request_hooks(app: Flask) -> None:
             "ROLE_RESIDENT": ROLE_RESIDENT,
             "STATUS_LABELS": STATUS_LABELS,
             "STATUS_BADGE_CLASSES": STATUS_BADGE_CLASSES,
-            "app_name": "BlueMoon v1.0",
+            "app_name": "BlueMoon v2.0",
         }
 
 
@@ -272,7 +273,7 @@ def _register_core_routes(app: Flask) -> None:
             return jsonify(
                 {
                     "status": "ok",
-                    "app": "BlueMoon v1.0",
+                    "app": "BlueMoon v2.0",
                     "database": "connected",
                     "foreign_keys": int(fk_row[0]) if fk_row else None,
                     "journal_mode": str(wal_row[0]) if wal_row else None,
@@ -593,6 +594,8 @@ def create_app(config_class=Config) -> Flask:
     limiter.init_app(app)
 
     _register_sqlite_pragmas(app)
+    with app.app_context():
+        migrate_legacy_sqlite_schema(db.engine)
     _register_jinja_filters(app)
     _register_request_hooks(app)
     _register_error_handlers(app)

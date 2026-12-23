@@ -21,9 +21,14 @@
     <strong>Biểu phí gửi xe hiện hành:</strong> Áp dụng tự động theo số xe đang gửi khi chốt kỳ thu phí tháng
     (Xe máy: <strong>{{ rates['MOTORBIKE']|vnd }} đ/xe/tháng</strong> · Ô tô: <strong>{{ rates['CAR']|vnd }} đ/xe/tháng</strong>).
   </div>
-  <a href="{{ url_for('fees.categories') }}" class="btn btn-outline-primary btn-sm rounded-pill px-3">
-    <i class="bi bi-sliders me-1" aria-hidden="true"></i>Chỉnh đơn giá gửi xe
-  </a>
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#modalEditParkingRates">
+      <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Cập nhật đơn giá xe
+    </button>
+    <a href="{{ url_for('fees.categories') }}" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+      <i class="bi bi-sliders me-1" aria-hidden="true"></i>Danh mục khoản thu
+    </a>
+  </div>
 </div>
 
 <div class="row g-3 mb-4">
@@ -154,8 +159,8 @@
             <td class="center-col pe-3 text-nowrap">
               {% if v.status == 'ACTIVE' %}
               <div class="d-inline-flex align-items-center gap-1">
-                <button type="button" class="bm-row-action-btn" data-bs-toggle="modal" data-bs-target="#modalEditVehicle{{ v.id }}">
-                  Sửa
+                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2" data-bs-toggle="modal" data-bs-target="#modalEditVehicle{{ v.id }}">
+                  <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Sửa
                 </button>
                 <form method="post" action="{{ url_for('parking.cancel_vehicle', vehicle_id=v.id) }}"
                       data-confirm-title="Xác nhận hủy gửi phương tiện"
@@ -178,6 +183,38 @@
     {% else %}
       {{ render_empty_state("Không tìm thấy phương tiện phù hợp", "Thử thay đổi bộ lọc hoặc bấm 'Đăng ký phương tiện' để thêm mới.", icon="bi-car-front") }}
     {% endif %}
+  </div>
+</div>
+
+<!-- Modal Cập nhật nhanh đơn giá gửi xe máy & ô tô -->
+<div class="modal fade" id="modalEditParkingRates" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content bm-card">
+      <div class="modal-header">
+        <h3 class="modal-title h6 fw-bold"><i class="bi bi-sliders me-2 text-primary" aria-hidden="true"></i>Cập nhật đơn giá gửi xe theo tháng</h3>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <form method="post" action="{{ url_for('parking.update_parking_rates') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-body">
+          <div class="alert alert-light border small mb-3">
+            Đơn giá mới sẽ tự động đồng bộ sang <strong>Danh mục khoản thu</strong>, <strong>Cổng Cư dân</strong> và áp dụng cho các kỳ thu phí chưa chốt (không ảnh hưởng các kỳ đã chốt).
+          </div>
+          <div class="mb-3">
+            <label for="rate-motorbike" class="form-label small fw-medium">Đơn giá gửi Xe máy (VNĐ/xe/tháng) <span class="text-danger">*</span></label>
+            <input type="number" id="rate-motorbike" name="motorbike_rate" min="1" step="1" value="{{ rates['MOTORBIKE'] }}" class="form-control form-control-sm bm-bright-input" required>
+          </div>
+          <div class="mb-2">
+            <label for="rate-car" class="form-label small fw-medium">Đơn giá gửi Ô tô (VNĐ/xe/tháng) <span class="text-danger">*</span></label>
+            <input type="number" id="rate-car" name="car_rate" min="1" step="1" value="{{ rates['CAR'] }}" class="form-control form-control-sm bm-bright-input" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn btn-primary btn-sm">Lưu đơn giá mới</button>
+        </div>
+      </form>
+    </div>
   </div>
 </div>
 
